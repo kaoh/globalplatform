@@ -78,6 +78,8 @@
 #define GP211_ERROR_INCONSISTENT_SCP_IMPL ((DWORD)0x8030F010L) //!< The Secure Channel Protocol Implementation passed and the one reported by the card do not match.
 #define GP211_ERROR_MISSING_SCP_IMPL ((DWORD)0x8030F011L) //!< The Secure Channel Protocol Implementation must be provided as parameter.
 #define OPGP_ERROR_NO_SUPPORTED_SCP_FOUND ((DWORD)0x8030F00FL) //!< No supported Secure Channel Protocol was found.
+#define GP211_ERROR_SCP04_ALGORITHM_UNAVAILABLE ((DWORD)0x8030F016L) //!< The OpenSSL provider lacks a required SCP04 algorithm.
+#define GP211_ERROR_SCP04_CONFIG_REQUIRED ((DWORD)0x8030F015L) //!< Multiple configurations, explicit selection required.
 #define GP211_ERROR_MISSING_SD_AID ((DWORD)0x8030F014L) //!< The SD AID is missing in the GP211_mutual_authentication.
 
 

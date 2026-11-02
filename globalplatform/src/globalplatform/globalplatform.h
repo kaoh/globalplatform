@@ -615,6 +615,7 @@ typedef struct {
 	BYTE tlsCipherSuites[GP211_MAX_CARD_CAPABILITY_TLS_CIPHER_SUITES]; //!< Supported TLS cipher suites (tag '83').
 	DWORD tlsCipherSuitesLength; //!< Supported TLS cipher suites length.
 	BYTE maxPskLength; //!< Max length of PSK in bytes (tag '84').
+    BYTE scp04Configurations; //!< Supported standardized configuration IDs in tag 85 (bit 1 << ID).
 } GP211_SCP_INFORMATION;
 
 /**
@@ -849,7 +850,7 @@ OPGP_ERROR_STATUS GP211_set_status(OPGP_CARD_CONTEXT cardContext, OPGP_CARD_INFO
  * \param keyLength [in] Symmetric key length. 16, 24 or 32 bytes.
  * \param keySetVersion [in] The key set version on the card to use for mutual authentication.
  * \param keyIndex [in] The key index in the key set version on the card to use for mutual authentication.
- * \param secureChannelProtocol [in] The Secure Channel Protocol. Use GP211_SCP11 explicitly for SCP11a. Passing 0 only auto-detects SCP01/SCP02/SCP03 via INITIALIZE UPDATE; callers may use GP211_get_secure_channel_protocol_details() before authentication for card-recognition based discovery.
+ * \param secureChannelProtocol [in] The Secure Channel Protocol. Use GP211_SCP04 to discover a single configuration, GP211_scp04_authenticate() for an explicit configuration, or GP211_SCP11 for SCP11a. Passing 0 only auto-detects SCP01/SCP02/SCP03 via INITIALIZE UPDATE; callers may use GP211_get_secure_channel_protocol_details() before authentication for card-recognition based discovery.
  * \param secureChannelProtocolImpl [in] The Secure Channel Protocol implementation. For SCP11a this is the SCP parameter byte; the SCP11a variant bits are applied by this function.
  * \param securityLevel [in] The requested security level. See GP211_SCP01_SECURITY_LEVEL_C_DEC_C_MAC and others.
  * \param derivationMethod [in] The derivation method to use. See OPGP_DERIVATION_METHOD_VISA2.
@@ -872,6 +873,29 @@ OPGP_ERROR_STATUS GP211_mutual_authentication(OPGP_CARD_CONTEXT cardContext, OPG
                            PBYTE sdPublicKeyOverride, DWORD sdPublicKeyOverrideLength,
                            OPGP_STRING sdPublicKeyFileName,
                            GP211_SECURITY_INFO *secInfo);
+
+#define GP211_SCP04_DEFAULT_ACCESS 0xFF //!< Omit optional access condition in the key CRT.
+#define GP211_SCP04_CONFIG_LIST_STORED 1
+#define GP211_SCP04_KEYS_STORED 2
+/** Store an SCP04 key set in the destination SD using an active SCP03/04 session.
+ * configs optionally replaces the domain list. restrictions is the optional tag 98
+ * for this key set. Each list contains up to three distinct configuration IDs.
+ * access is the key access condition, or GP211_SCP04_DEFAULT_ACCESS to omit it.
+ * completed receives the last confirmed write (0, CONFIG_LIST_STORED or KEYS_STORED).
+ */
+OPGP_API OPGP_ERROR_STATUS GP211_store_scp04_keys(OPGP_CARD_CONTEXT ctx, OPGP_CARD_INFO card,
+        GP211_SECURITY_INFO *sec, PBYTE aid, DWORD aidLen, BYTE kvn, BYTE type, BYTE access,
+        const BYTE *enc, const BYTE *mac, const BYTE *dek, DWORD length,
+        const BYTE *configs, BYTE configLen, const BYTE *restrictions, BYTE restrictionLen, BYTE *completed);
+
+/** Establish an Amendment K v1.0.2 session with explicit static keys.
+ * config=0 discovers the sole supported configuration. Pass GP211_SCP04_AUTO for
+ * impl or securityLevel to use the card's options. For predictable challenges
+ * initialize secInfo->invokingAid and invokingAidLength to the selected SD AID.
+ */
+OPGP_API OPGP_ERROR_STATUS GP211_scp04_authenticate(OPGP_CARD_CONTEXT ctx, OPGP_CARD_INFO card,
+        const BYTE *enc, const BYTE *mac, const BYTE *dek, DWORD keyLength, BYTE kvn,
+        BYTE config, BYTE impl, BYTE securityLevel, GP211_SECURITY_INFO *secInfo);
 
 //! \brief GlobalPlatform2.1.1: Inits a Secure Channel implicitly.
 OPGP_API
