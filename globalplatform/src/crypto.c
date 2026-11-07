@@ -169,8 +169,14 @@ end:
  * \param mac [out] The full 16 Byte MAC. Append the first 8 Bytes to the
  *                  message. Save the full 16 Bytes for further MAC generation if needed.
  */
-OPGP_ERROR_STATUS calculate_CMAC_aes(PBYTE sMacKey, DWORD keyLength, BYTE *message, DWORD messageLength,
-		PBYTE chainingValue, PBYTE mac) {
+OPGP_ERROR_STATUS calculate_CMAC_aes(PBYTE key, DWORD keyLength, BYTE *message, DWORD length,
+        PBYTE chain, PBYTE mac) {
+    return calculate_block_cmac(key, keyLength, message, length, chain, mac,
+            keyLength == 16 ? "AES-128-CBC" : keyLength == 24 ? "AES-192-CBC" : "AES-256-CBC");
+}
+
+OPGP_ERROR_STATUS calculate_block_cmac(const BYTE *sMacKey, DWORD keyLength, const BYTE *message, DWORD messageLength,
+		const BYTE *chainingValue, PBYTE mac, const char *cipher) {
 	LONG result;
 	OPGP_ERROR_STATUS status;
 	size_t outl;
@@ -178,16 +184,19 @@ OPGP_ERROR_STATUS calculate_CMAC_aes(PBYTE sMacKey, DWORD keyLength, BYTE *messa
 #ifdef OPENSSL3
 	EVP_MAC *_mac = EVP_MAC_fetch(NULL, "cmac", NULL);
 	OSSL_PARAM params[2];
-    params[0] = OSSL_PARAM_construct_utf8_string("cipher", keyLength == 16 ? "aes-128-cbc" : (keyLength == 24 ?
- 			"aes-192-cbc" : "aes-256-cbc"), 0);
+    params[0] = OSSL_PARAM_construct_utf8_string("cipher", (char *)cipher, 0);
 	params[1] = OSSL_PARAM_construct_end();
 #else
-	const EVP_CIPHER *params = keyLength == 16 ? EVP_aes_128_cbc() : (keyLength == 24 ? EVP_aes_192_cbc() : EVP_aes_256_cbc());
+	const EVP_CIPHER *params = EVP_get_cipherbyname(cipher);
 #endif
 
 	OPGP_LOG_START(_T("calculate_CMAC_aes"));
-	ctx = EVP_MAC_CTX_new(_mac);
-	result = EVP_MAC_init(ctx, sMacKey, keyLength, params);
+#ifdef OPENSSL3
+	ctx = _mac ? EVP_MAC_CTX_new(_mac) : NULL;
+#else
+	ctx = params ? EVP_MAC_CTX_new(_mac) : NULL;
+#endif
+	result = ctx != NULL && EVP_MAC_init(ctx, sMacKey, keyLength, params);
 	if (result != 1) {
 		{ OPGP_ERROR_CREATE_ERROR(status, OPGP_ERROR_CRYPT, OPGP_stringify_error(OPGP_ERROR_CRYPT)); goto end; }
 	}
@@ -2065,7 +2074,7 @@ OPGP_ERROR_STATUS get_key_data_field(GP211_SECURITY_INFO *secInfo,
 	OPGP_ERROR_STATUS status;
 	DWORD i=0;
 	BYTE encrypted_key[512];
-	DWORD encrypted_key_length;
+	DWORD encrypted_key_length = sizeof(encrypted_key);
 	LONG result;
 	BOOL isSensitive;
 	OPGP_LOG_START(_T("get_key_data_field"));
@@ -2089,13 +2098,13 @@ OPGP_ERROR_STATUS get_key_data_field(GP211_SECURITY_INFO *secInfo,
 		if (encrypted_key_length != keyDataLength) {
 			// + n byte key component length field
 			result = write_TLV_length(keyDataField, i, *keyDataFieldLength - i, (USHORT)(encrypted_key_length+1));
-			if (!result) {
+			if (result < 0) {
 				OPGP_ERROR_CREATE_ERROR(status, OPGP_ERROR_INSUFFICIENT_BUFFER, OPGP_stringify_error(OPGP_ERROR_INSUFFICIENT_BUFFER));
 				goto end;
 			}
 			i+=result;
 			result = write_TLV_length(keyDataField, i, *keyDataFieldLength - i, (USHORT)keyDataLength);
-			if (!result) {
+			if (result < 0) {
 				OPGP_ERROR_CREATE_ERROR(status, OPGP_ERROR_INSUFFICIENT_BUFFER, OPGP_stringify_error(OPGP_ERROR_INSUFFICIENT_BUFFER));
 				goto end;
 			}
@@ -2104,7 +2113,7 @@ OPGP_ERROR_STATUS get_key_data_field(GP211_SECURITY_INFO *secInfo,
 		else {
 			// not padded and no length must be specified
 			result = write_TLV_length(keyDataField, i, *keyDataFieldLength - i, (USHORT)encrypted_key_length);
-			if (!result) {
+			if (result < 0) {
 				OPGP_ERROR_CREATE_ERROR(status, OPGP_ERROR_INSUFFICIENT_BUFFER, OPGP_stringify_error(OPGP_ERROR_INSUFFICIENT_BUFFER));
 				goto end;
 			}
@@ -2115,13 +2124,17 @@ OPGP_ERROR_STATUS get_key_data_field(GP211_SECURITY_INFO *secInfo,
 	}
 	else {
 		result = write_TLV_length(keyDataField, i, *keyDataFieldLength - i, (USHORT)keyDataLength);
-		if (!result) {
+		if (result < 0) {
 			OPGP_ERROR_CREATE_ERROR(status, OPGP_ERROR_INSUFFICIENT_BUFFER, OPGP_stringify_error(OPGP_ERROR_INSUFFICIENT_BUFFER));
 			goto end;
 		}
 		i+=result;
 		if (i+keyDataLength > *keyDataFieldLength) {
 			OPGP_ERROR_CREATE_ERROR(status, OPGP_ERROR_INSUFFICIENT_BUFFER, OPGP_stringify_error(OPGP_ERROR_INSUFFICIENT_BUFFER));
+        if (i > *keyDataFieldLength || encrypted_key_length > *keyDataFieldLength - i) {
+            OPGP_ERROR_CREATE_ERROR(status, OPGP_ERROR_INSUFFICIENT_BUFFER, OPGP_stringify_error(OPGP_ERROR_INSUFFICIENT_BUFFER));
+            goto end;
+        }
 			goto end;
 		}
 		// not sensitive - copy directly, no key component length is needed

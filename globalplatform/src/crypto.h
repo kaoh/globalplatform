@@ -50,6 +50,8 @@ extern "C"
 #include "globalplatform/error.h"
 #include "globalplatform/security.h"
 
+OPGP_NO_API OPGP_ERROR_STATUS calculate_block_cmac(const BYTE *key, DWORD keyLength,
+        const BYTE *data, DWORD length, const BYTE *chain, PBYTE mac, const char *cipher);
 static const BYTE ICV[8] = {0}; //!< Initial chaining vector.
 static const BYTE SCP03_ICV[32] = {0}; //!< Initial chaining vector for SCP03.
 
