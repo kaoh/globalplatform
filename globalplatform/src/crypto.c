@@ -1999,6 +1999,8 @@ OPGP_ERROR_STATUS encrypt_sensitive_data(GP211_SECURITY_INFO *secInfo,
 	PDWORD encryptedDataLength) {
 	OPGP_ERROR_STATUS status;
 	OPGP_LOG_START(_T("encrypt_sensitive_data"));
+	if (secInfo->secureChannelProtocol == GP211_SCP04)
+		return scp04_encrypt_dek(secInfo, data, dataLength, encryptedData, encryptedDataLength);
 	// sensitive - encrypt
 	// Initiation mode implicit
 	if (secInfo->secureChannelProtocol == GP211_SCP02 && (secInfo->secureChannelProtocolImpl == GP211_SCP02_IMPL_i0B
@@ -2048,8 +2050,18 @@ OPGP_ERROR_STATUS calculate_key_check_value(GP211_SECURITY_INFO *secInfo,
 		status = calculate_enc_ecb_SCP03(keyData, keyDataLength, keyCheckTest, 16, dummy, &dummyLength);
 	}
 	else if (keyType == GP211_KEY_TYPE_SM4) {
-		memset(keyCheckTest, 0x02, sizeof(keyCheckTest));
-		status = calculate_enc_ecb_SCP03(keyData, keyDataLength, keyCheckTest, 16, dummy, &dummyLength);
+		GP211_SECURITY_INFO sm4 = {0};
+        if (keyDataLength != 16 || keyData == NULL) {
+            OPGP_ERROR_CREATE_ERROR(status, OPGP_ERROR_WRONG_KEY_TYPE, OPGP_stringify_error(OPGP_ERROR_WRONG_KEY_TYPE));
+            goto end;
+        }
+        sm4.scp04Config = GP211_SCP04_SM4;
+        sm4.keyLength = keyDataLength;
+        memcpy(sm4.dataEncryptionSessionKey, keyData, keyDataLength);
+        memset(keyCheckTest, 0x02, sizeof(keyCheckTest));
+        dummyLength = sizeof(dummy);
+        status = scp04_encrypt_dek(&sm4, keyCheckTest, 16, dummy, &dummyLength);
+        OPENSSL_cleanse(&sm4, sizeof(sm4));
 	}
 	else {
 		status = calculate_enc_ecb_two_key_triple_des(keyData, keyCheckTest, 8, dummy, &dummyLength);
@@ -2202,6 +2214,9 @@ OPGP_ERROR_STATUS wrap_command(PBYTE apduCommand, DWORD apduCommandLength, PBYTE
 	if (*wrappedApduCommandLength < apduCommandLength)
 			{ OPGP_ERROR_CREATE_ERROR(status, OPGP_ERROR_INSUFFICIENT_BUFFER, OPGP_stringify_error(OPGP_ERROR_INSUFFICIENT_BUFFER)); goto end; }
 	memmove(wrappedApduCommand, apduCommand, apduCommandLength);
+
+	if (secInfo && secInfo->secureChannelProtocol == GP211_SCP04 && secInfo->securityLevel)
+		return scp04_wrap(secInfo, apduCommand, apduCommandLength, wrappedApduCommand, wrappedApduCommandLength);
 
 	// trivial case, just return
 	if (secInfo == NULL || secInfo->securityLevel == GP211_SCP02_SECURITY_LEVEL_NO_SECURE_MESSAGING
@@ -2756,6 +2771,13 @@ OPGP_ERROR_STATUS unwrap_command(PBYTE apduCommand, DWORD apduCommandLength, PBY
 	DWORD decryptionLength = 246;
 	BYTE ENC_ICV[16] = {0};
 	DWORD sw;
+
+    if (responseApduLength < 2) {
+        OPGP_ERROR_CREATE_ERROR(status, OPGP_ERROR_INVALID_RESPONSE_DATA, OPGP_stringify_error(OPGP_ERROR_INVALID_RESPONSE_DATA));
+        return status;
+    }
+	if (secInfo && secInfo->secureChannelProtocol == GP211_SCP04)
+		return scp04_unwrap(secInfo, responseApdu, responseApduLength, unwrappedResponseApdu, unwrappedResponseApduLength);
 
 	status = GP211_check_R_MAC(apduCommand, apduCommandLength, responseApdu, responseApduLength, unwrappedResponseApdu,
 			unwrappedResponseApduLength, secInfo);

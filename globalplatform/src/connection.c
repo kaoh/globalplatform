@@ -303,6 +303,21 @@ OPGP_ERROR_STATUS OPGP_card_disconnect(OPGP_CARD_CONTEXT cardContext, OPGP_CARD_
     return errorStatus;
 }
 
+/* CLA is authenticated on the basic channel. Encode the actual logical channel
+ * only for transmission (ISO 7816-4 first/further interindustry coding). */
+static BYTE channel_cla(BYTE cla, BYTE channel) {
+    if (channel < 4) return cla | channel;
+    return (BYTE)((cla & 0x90) | 0x40 | ((cla & 0x04) ? 0x20 : 0) | (channel - 4));
+}
+
+/* Allow space for a full R-MAC and a CBC padding block in addition to the
+ * caller's plaintext capacity, including for status-only management commands. */
+static DWORD response_capacity(const GP211_SECURITY_INFO *sec, DWORD capacity) {
+    if (sec && sec->secureChannelProtocol == GP211_SCP04 && (sec->securityLevel & 0x10))
+        return (capacity > 65538 ? 65538 : capacity) + 32;
+    return capacity;
+}
+
 /**
  * If the transmission is successful then the APDU status word is returned as errorCode in the OPGP_ERROR_STATUS structure.
  * \param cardContext [in] The valid OPGP_CARD_CONTEXT returned by OPGP_establish_context()
@@ -320,6 +335,9 @@ OPGP_ERROR_STATUS OPGP_send_APDU(OPGP_CARD_CONTEXT cardContext, OPGP_CARD_INFO c
 	PBYTE apduCommand = NULL;
 	DWORD apduCommandLength = capduLength + 128;
 	DWORD errorCode;
+    DWORD wireLen = response_capacity(secInfo, *rapduLength);
+    PBYTE wire = rapdu;
+    int wrapped = 0;
 	int i=0;
 
 	OPGP_LOG_START(_T("OPGP_send_APDU"));
@@ -335,7 +353,14 @@ OPGP_ERROR_STATUS OPGP_send_APDU(OPGP_CARD_CONTEXT cardContext, OPGP_CARD_INFO c
 		_ftprintf(traceFile, _T("\n"));
 	}
 
-	// wrap command
+	if (wireLen != *rapduLength) {
+        wire = malloc(wireLen);
+        if (!wire) {
+            OPGP_ERROR_CREATE_ERROR(errorStatus, OPGP_ERROR_INSUFFICIENT_BUFFER, OPGP_stringify_error(OPGP_ERROR_INSUFFICIENT_BUFFER));
+            goto end;
+        }
+    }
+    // wrap command
 	apduCommand = (PBYTE)malloc(apduCommandLength);
 	if (apduCommand == NULL) {
 		OPGP_ERROR_CREATE_ERROR(errorStatus, OPGP_ERROR_INSUFFICIENT_BUFFER, OPGP_stringify_error(OPGP_ERROR_INSUFFICIENT_BUFFER));
@@ -346,7 +371,8 @@ OPGP_ERROR_STATUS OPGP_send_APDU(OPGP_CARD_CONTEXT cardContext, OPGP_CARD_INFO c
 		goto end;
 	}
 
-	apduCommand[0] |= cardInfo.logicalChannel;
+	wrapped = 1;
+	apduCommand[0] = channel_cla(apduCommand[0], cardInfo.logicalChannel);
 
 	if (traceEnable) {
 		_ftprintf(traceFile, _T("Wrapped command --> "));
@@ -361,24 +387,25 @@ OPGP_ERROR_STATUS OPGP_send_APDU(OPGP_CARD_CONTEXT cardContext, OPGP_CARD_INFO c
         OPGP_ERROR_CREATE_ERROR(errorStatus, 0, _T("sendAPDUFunction is NULL. Likely no connection library is set."));
         goto end;
     } else {
-        errorStatus = (*plugin_sendAPDUFunction) (cardContext, cardInfo, apduCommand, apduCommandLength, rapdu, rapduLength);
+        errorStatus = (*plugin_sendAPDUFunction) (cardContext, cardInfo, apduCommand, apduCommandLength, wire, &wireLen);
         if (OPGP_ERROR_CHECK(errorStatus)) {
+            if (wire == rapdu) *rapduLength = wireLen;
             goto end;
         }
         errorCode = errorStatus.errorCode;
     }
 
-	OPGP_LOG_HEX(_T("OPGP_send_APDU: Response <-- "), rapdu, *rapduLength);
+	OPGP_LOG_HEX(_T("OPGP_send_APDU: Response <-- "), wire, wireLen);
 
 	if (traceEnable) {
 		_ftprintf(traceFile, _T("Response <-- "));
-		for (i=0; (DWORD)i<*rapduLength; i++) {
-			_ftprintf(traceFile, _T("%02X"), rapdu[i] & 0x00FF);
+		for (i=0; (DWORD)i<wireLen; i++) {
+			_ftprintf(traceFile, _T("%02X"), wire[i] & 0x00FF);
 		}
 		_ftprintf(traceFile, _T("\n"));
 	}
 
-	errorStatus = unwrap_command(capdu, capduLength, rapdu, *rapduLength, rapdu, rapduLength, secInfo);
+	errorStatus = unwrap_command(capdu, capduLength, wire, wireLen, rapdu, rapduLength, secInfo);
 	if (OPGP_ERROR_CHECK(errorStatus)) {
 		goto end;
 	}
@@ -393,6 +420,11 @@ OPGP_ERROR_STATUS OPGP_send_APDU(OPGP_CARD_CONTEXT cardContext, OPGP_CARD_INFO c
 	}
 
 end:
+    if (wire != rapdu) free(wire);
+    if (wrapped && secInfo && secInfo->secureChannelProtocol == GP211_SCP04 && OPGP_ERROR_CHECK(errorStatus)) {
+        secInfo->sessionEncryptionCounter = -1;
+        *rapduLength = 0;
+    }
 	if (apduCommand) {
 		free(apduCommand);
 	}
@@ -422,6 +454,9 @@ OPGP_ERROR_STATUS OPGP_send_chained_APDU_extended(OPGP_CARD_CONTEXT cardContext,
 	DWORD wrappedLc = 0;
 	DWORD pos = 0;
 	DWORD errorCode = 0;
+    DWORD wireCapacity = response_capacity(secInfo, *rapduLength);
+    PBYTE wire = rapdu;
+    int wrapComplete = 0;
 
 	OPGP_LOG_START(_T("OPGP_send_chained_APDU"));
 	plugin_sendAPDUFunction = cardContext.connectionFunctions.sendAPDU;
@@ -447,6 +482,10 @@ OPGP_ERROR_STATUS OPGP_send_chained_APDU_extended(OPGP_CARD_CONTEXT cardContext,
 		BYTE icase = 0;
 		if (parse_apdu_case(capdus[i], capduLengths[i], &icase, &ilc, &ile)) {
 			OPGP_ERROR_CREATE_ERROR(status, OPGP_ERROR_UNRECOGNIZED_APDU_COMMAND, OPGP_stringify_error(OPGP_ERROR_UNRECOGNIZED_APDU_COMMAND));
+			goto end;
+		}
+		if (ilc > 65535 - totalData) {
+			OPGP_ERROR_CREATE_ERROR(status, OPGP_ERROR_COMMAND_TOO_LARGE, OPGP_stringify_error(OPGP_ERROR_COMMAND_TOO_LARGE));
 			goto end;
 		}
 		totalData += ilc;
@@ -486,7 +525,11 @@ OPGP_ERROR_STATUS OPGP_send_chained_APDU_extended(OPGP_CARD_CONTEXT cardContext,
 	}
 	concatLen = pos;
 
-	// Wrap once
+	if (wireCapacity != *rapduLength) {
+        wire = malloc(wireCapacity);
+        if (!wire) { OPGP_ERROR_CREATE_ERROR(status, OPGP_ERROR_INSUFFICIENT_BUFFER, OPGP_stringify_error(OPGP_ERROR_INSUFFICIENT_BUFFER)); goto end; }
+    }
+    // Wrap once
 	OPGP_LOG_HEX(_T("OPGP_send_chained_APDU: Command --> "), concat, concatLen);
 	if (traceEnable) {
 		_ftprintf(traceFile, _T("Command --> "));
@@ -504,6 +547,7 @@ OPGP_ERROR_STATUS OPGP_send_chained_APDU_extended(OPGP_CARD_CONTEXT cardContext,
 		status = wrap_command(concat, concatLen, wrapped, &tmpLen, secInfo);
 		if (OPGP_ERROR_CHECK(status)) { goto end; }
 		wrappedLen = tmpLen;
+        wrapComplete = 1;
 	}
 
 	if (traceEnable) {
@@ -528,8 +572,8 @@ OPGP_ERROR_STATUS OPGP_send_chained_APDU_extended(OPGP_CARD_CONTEXT cardContext,
 	}
 
 	if (allowExtendedApdu && cardInfo.extendedAPDUSupported && wrappedLc > 255) {
-		DWORD tmpRespLen = *rapduLength;
-		wrapped[0] |= cardInfo.logicalChannel;
+		DWORD tmpRespLen = wireCapacity;
+		wrapped[0] = channel_cla(wrapped[0], cardInfo.logicalChannel);
 
 		if (traceEnable) {
 			_ftprintf(traceFile, _T("Extended command --> "));
@@ -539,20 +583,19 @@ OPGP_ERROR_STATUS OPGP_send_chained_APDU_extended(OPGP_CARD_CONTEXT cardContext,
 			_ftprintf(traceFile, _T("\n"));
 		}
 
-		status = (*plugin_sendAPDUFunction)(cardContext, cardInfo, wrapped, wrappedLen, rapdu, &tmpRespLen);
+		status = (*plugin_sendAPDUFunction)(cardContext, cardInfo, wrapped, wrappedLen, wire, &tmpRespLen);
 
-		if (traceEnable) {
+		if (!OPGP_ERROR_CHECK(status) && traceEnable) {
 			_ftprintf(traceFile, _T("Extended response <-- "));
 			for (i = 0; i < tmpRespLen; i++) {
-				_ftprintf(traceFile, _T("%02X"), rapdu[i] & 0x00FF);
+				_ftprintf(traceFile, _T("%02X"), wire[i] & 0x00FF);
 			}
 			_ftprintf(traceFile, _T("\n"));
 		}
 
 		if (OPGP_ERROR_CHECK(status)) { goto end; }
 		errorCode = status.errorCode;
-		*rapduLength = tmpRespLen;
-		status = unwrap_command(concat, concatLen, rapdu, tmpRespLen, rapdu, rapduLength, secInfo);
+		status = unwrap_command(concat, concatLen, wire, tmpRespLen, rapdu, rapduLength, secInfo);
 		if (OPGP_ERROR_CHECK(status)) { goto end; }
 
 		status.errorCode = errorCode;
@@ -571,17 +614,20 @@ OPGP_ERROR_STATUS OPGP_send_chained_APDU_extended(OPGP_CARD_CONTEXT cardContext,
 		DWORD remaining = wrappedLc;
 		DWORD chunkIdx;
 		DWORD sendLen;
-		PBYTE tmpResp = rapdu;
+		PBYTE tmpResp = wire;
 		DWORD tmpRespLen;
 		for (chunkIdx = 0; chunkIdx < numCapdus; ++chunkIdx) {
 			BOOL isLast = (chunkIdx == numCapdus - 1);
 			sendLen = remaining;
 			if (!isLast && sendLen > 255) sendLen = 255;
-			if (!isLast && sendLen == 0) sendLen = 0; // safety
+			if (sendLen > 255) {
+                OPGP_ERROR_CREATE_ERROR(status, OPGP_ERROR_COMMAND_TOO_LARGE, OPGP_stringify_error(OPGP_ERROR_COMMAND_TOO_LARGE));
+                goto end;
+            }
 			// Build transport APDU chunk
 			BYTE header[5];
 			memcpy(header, capdus[chunkIdx], 4);
-			header[0] = wrapped[0] | cardInfo.logicalChannel; // copy CLA from wrapped and apply logical channel
+			header[0] = channel_cla(wrapped[0], cardInfo.logicalChannel); // copy CLA from wrapped and apply logical channel
 			// Lc one byte
 			header[4] = (BYTE)sendLen;
 			DWORD capduChunkLen = 5 + sendLen + ((isLast && haveLe) ? 1 : 0);
@@ -593,7 +639,7 @@ OPGP_ERROR_STATUS OPGP_send_chained_APDU_extended(OPGP_CARD_CONTEXT cardContext,
 				capduChunk[5 + sendLen] = 0x00; // request all available
 			}
 			// Send via plugin
-			tmpRespLen = *rapduLength;
+			tmpRespLen = wireCapacity;
 
 			if (traceEnable) {
 				_ftprintf(traceFile, _T("Chained command --> "));
@@ -605,7 +651,7 @@ OPGP_ERROR_STATUS OPGP_send_chained_APDU_extended(OPGP_CARD_CONTEXT cardContext,
 
 			status = (*plugin_sendAPDUFunction)(cardContext, cardInfo, capduChunk, capduChunkLen, tmpResp, &tmpRespLen);
 
-			if (traceEnable) {
+			if (!OPGP_ERROR_CHECK(status) && traceEnable) {
 				_ftprintf(traceFile, _T("Chained response <-- "));
 				for (i = 0; i < tmpRespLen; i++) {
 					_ftprintf(traceFile, _T("%02X"), tmpResp[i] & 0x00FF);
@@ -620,14 +666,18 @@ OPGP_ERROR_STATUS OPGP_send_chained_APDU_extended(OPGP_CARD_CONTEXT cardContext,
 				status.errorCode = OPGP_ISO7816_ERROR_PREFIX
 						| ((DWORD)tmpResp[tmpRespLen - 2] << 8)
 						| tmpResp[tmpRespLen - 1];
-				*rapduLength = tmpRespLen;
-				goto end;
+                if (tmpRespLen > *rapduLength) {
+                    OPGP_ERROR_CREATE_ERROR(status, OPGP_ERROR_INSUFFICIENT_BUFFER, OPGP_stringify_error(OPGP_ERROR_INSUFFICIENT_BUFFER));
+                    goto end;
+                }
+                memmove(rapdu, tmpResp, tmpRespLen);
+                *rapduLength = tmpRespLen;
+                goto end;
 			}
 			// For intermediate chunks, ignore response. For last, store the result in caller's buffer
 			if (isLast) {
 				errorCode = status.errorCode;
 
-				*rapduLength = tmpRespLen;
 				// After final response, unwrap once using the concatenated original APDU
 				status = unwrap_command(concat, concatLen, tmpResp, tmpRespLen, rapdu, rapduLength, secInfo);
 				if (OPGP_ERROR_CHECK(status)) { goto end; }
@@ -645,6 +695,11 @@ OPGP_ERROR_STATUS OPGP_send_chained_APDU_extended(OPGP_CARD_CONTEXT cardContext,
 		}
 	}
 end:
+    if (wire != rapdu) free(wire);
+    if (wrapComplete && secInfo && secInfo->secureChannelProtocol == GP211_SCP04 && OPGP_ERROR_CHECK(status)) {
+        secInfo->sessionEncryptionCounter = -1;
+        *rapduLength = 0;
+    }
 	if (wrapped) free(wrapped);
 	if (concat) free(concat);
 	OPGP_LOG_END(_T("OPGP_send_chained_APDU"), status);
