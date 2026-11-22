@@ -34,7 +34,7 @@
  * \section intro_sec Introduction
  *
  * This library provides C APIs for managing OpenPlatform 2.0.1' and GlobalPlatform smart cards.
- * It implements GlobalPlatform 2.1.1 APIs and supports SCP01, SCP02, SCP03, and SCP11a secure
+ * It implements GlobalPlatform 2.1.1 APIs and supports SCP01, SCP02, SCP03, SCP04, and SCP11a secure
  * channels, delegated management, DAP verification, and PC/SC connection plugins.
  *
  * <h2>Note</h2>
@@ -275,11 +275,11 @@ static int parse_card_data_scp_oid(const BYTE *oid, DWORD oidLength,
 	return 0;
 }
 
-static int parse_card_capability_scp_info(const TLV *sourceTlv,
+static int parse_card_capability_scp_info(const GP_SIMPLE_TLV *sourceTlv,
 		GP211_CARD_CAPABILITY_INFORMATION *cardCapabilityInfo) {
 	DWORD offset = 0;
 	LONG result;
-	TLV innerTlv;
+	GP_SIMPLE_TLV innerTlv;
 	GP211_SCP_INFORMATION *scpInfo;
 
 	if (sourceTlv == NULL || cardCapabilityInfo == NULL) {
@@ -294,7 +294,7 @@ static int parse_card_capability_scp_info(const TLV *sourceTlv,
 	memset(scpInfo, 0, sizeof(*scpInfo));
 
 	while (offset < sourceTlv->length) {
-		result = read_TLV(sourceTlv->value + offset, sourceTlv->length - offset, &innerTlv);
+		result = parse_simple_tlv(sourceTlv->value + offset, sourceTlv->length - offset, &innerTlv);
 		if (result == -1) {
 			return -1;
 		}
@@ -321,6 +321,12 @@ static int parse_card_capability_scp_info(const TLV *sourceTlv,
 				scpInfo->tlsCipherSuitesLength = min(innerTlv.length, (DWORD)sizeof(scpInfo->tlsCipherSuites));
 				memcpy(scpInfo->tlsCipherSuites, innerTlv.value, scpInfo->tlsCipherSuitesLength);
 				break;
+			case 0x85: {
+				int mask = scp04_configuration_mask(innerTlv.value, innerTlv.length);
+				if (mask < 0) return -1;
+				scpInfo->scp04Configurations = (BYTE)mask;
+				break;
+			}
 			case 0x84:
 				if (innerTlv.length > 0) {
 					scpInfo->maxPskLength = innerTlv.value[0];
@@ -1523,6 +1529,10 @@ static DWORD get_max_apdu_data_size(GP211_SECURITY_INFO *secInfo) {
 		return 255;
 	}
 
+    if (secInfo->secureChannelProtocol == GP211_SCP04) {
+        if (!secInfo->securityLevel) return 255;
+        return (secInfo->securityLevel & 2) && secInfo->scp04Config != GP211_SCP04_AES_GCM ? 223 : 239;
+    }
 	if (secInfo->secureChannelProtocol == GP211_SCP03) {
 		blockSize = 16;
 		if (secInfo->securityLevel == GP211_SCP03_SECURITY_LEVEL_NO_SECURE_MESSAGING) {
@@ -1887,6 +1897,18 @@ OPGP_ERROR_STATUS GP211_put_secure_channel_keys(OPGP_CARD_CONTEXT cardContext, O
 							 BYTE newKeySetVersion, PBYTE newBaseKey,
 							 PBYTE newS_ENC,
 							 PBYTE newS_MAC, PBYTE newDEK, DWORD keyLength, BYTE keyType) {
+    if (secInfo && secInfo->secureChannelProtocol == GP211_SCP04) {
+        if (keySetVersion && keySetVersion != newKeySetVersion) {
+            OPGP_ERROR_STATUS status;
+            OPGP_ERROR_CREATE_ERROR(status, OPGP_ERROR_INVALID_COMBINATION_KEY_SET_VERSION_KEY_INDEX,
+                    _T("SCP04 STORE DATA addresses one destination key version"));
+            return status;
+        }
+        if (!keyType) keyType = secInfo->scp04Config == GP211_SCP04_SM4 ? GP211_KEY_TYPE_SM4 : GP211_KEY_TYPE_AES;
+        return GP211_store_secure_channel_keys(cardContext, cardInfo, secInfo, secInfo->invokingAid,
+                secInfo->invokingAidLength, keyType, newBaseKey, newS_ENC, newS_MAC, newDEK,
+                keyLength, newKeySetVersion, GP211_SCP04_DEFAULT_ACCESS);
+    }
 	return put_secure_channel_keys(cardContext, cardInfo, secInfo,
 							 keySetVersion,
 							 newKeySetVersion, newBaseKey, newS_ENC,
@@ -4302,7 +4324,7 @@ OPGP_ERROR_STATUS GP211_parse_card_capability_information(const BYTE *data, DWOR
 	OPGP_ERROR_STATUS status;
 	LONG result;
 	DWORD offset = 0;
-	TLV tlv1, tlv2;
+	GP_SIMPLE_TLV tlv1, tlv2;
 
 	if (data == NULL || cardCapabilityInfo == NULL || dataLength == 0) {
 		OPGP_ERROR_CREATE_ERROR(status, OPGP_ERROR_INVALID_RESPONSE_DATA, OPGP_stringify_error(OPGP_ERROR_INVALID_RESPONSE_DATA));
@@ -4310,7 +4332,7 @@ OPGP_ERROR_STATUS GP211_parse_card_capability_information(const BYTE *data, DWOR
 	}
 
 	memset(cardCapabilityInfo, 0, sizeof(*cardCapabilityInfo));
-	result = read_TLV((const BYTE *)data, dataLength, &tlv1);
+	result = parse_simple_tlv((const BYTE *)data, dataLength, &tlv1);
 	if (result == -1 || tlv1.tag != 0x67) {
 		OPGP_ERROR_CREATE_ERROR(status, OPGP_ERROR_INVALID_RESPONSE_DATA, OPGP_stringify_error(OPGP_ERROR_INVALID_RESPONSE_DATA));
 		return status;
@@ -4318,7 +4340,7 @@ OPGP_ERROR_STATUS GP211_parse_card_capability_information(const BYTE *data, DWOR
 
 	offset = 0;
 	while (offset < tlv1.length) {
-		result = read_TLV(tlv1.value + offset, tlv1.length - offset, &tlv2);
+		result = parse_simple_tlv(tlv1.value + offset, tlv1.length - offset, &tlv2);
 		if (result == -1) {
 			OPGP_ERROR_CREATE_ERROR(status, OPGP_ERROR_INVALID_RESPONSE_DATA, OPGP_stringify_error(OPGP_ERROR_INVALID_RESPONSE_DATA));
 			return status;
@@ -4410,8 +4432,8 @@ OPGP_ERROR_STATUS GP211_get_secure_channel_protocol_details(OPGP_CARD_CONTEXT ca
 	status = GP211_get_card_recognition_data(cardContext, cardInfo, secInfo, &cardData);
 	if (!OPGP_ERROR_CHECK(status)) {
 		for (int i = 0; i < cardData.scpLength; i++) {
-			// only supporting SCP01 - SCP03
-			if (cardData.scp[i] == GP211_SCP01 || cardData.scp[i] == GP211_SCP02 || cardData.scp[i] == GP211_SCP03) {
+			// Symmetric secure channel protocols
+			if (cardData.scp[i] == GP211_SCP01 || cardData.scp[i] == GP211_SCP02 || cardData.scp[i] == GP211_SCP03 || cardData.scp[i] == GP211_SCP04) {
 				*secureChannelProtocol = cardData.scp[i];
 				*secureChannelProtocolImpl = cardData.scpImpl[i];
 				OPGP_log_Msg(_T("Using Secure Channel Protocol 0x%02x with Secure Channel Protocol Impl: 0x%02x\n"),
@@ -8272,6 +8294,14 @@ OPGP_ERROR_STATUS mutual_authentication(OPGP_CARD_CONTEXT cardContext, OPGP_CARD
 
 	OPGP_LOG_START(_T("mutual_authentication"));
 
+    if (secureChannelProtocol == GP211_SCP04) {
+        if (derivationMethod != OPGP_DERIVATION_METHOD_NONE) {
+            OPGP_ERROR_CREATE_ERROR(status, OPGP_ERROR_WRONG_KEY_TYPE, OPGP_stringify_error(OPGP_ERROR_WRONG_KEY_TYPE));
+            return status;
+        }
+        return GP211_scp04_authenticate(cardContext, cardInfo, S_ENC, S_MAC, DEK, keyLength,
+                keySetVersion, 0, secureChannelProtocolImpl, securityLevel, secInfo);
+    }
 	if (secureChannelProtocol == GP211_SCP11) {
 		status = mutual_authentication_scp11a(cardContext, cardInfo, baseKeyOrStaticOcePrivateKey, keyLength, keySetVersion, keyIndex,
 				secureChannelProtocolImpl, securityLevel, certOceEcka, certOceEckaLength,
@@ -9025,7 +9055,7 @@ static OPGP_ERROR_STATUS store_data(OPGP_CARD_CONTEXT cardContext, OPGP_CARD_INF
 	BYTE sendBuffer[5 + 255 + 1];
 	DWORD offset = 0;
 	BYTE blockNumber = 0;
-	DWORD maxBlockDataLength = 255;
+	DWORD maxBlockDataLength = get_max_apdu_data_size(secInfo);
 
 	OPGP_LOG_START(_T("store_data"));
 
@@ -9034,6 +9064,10 @@ static OPGP_ERROR_STATUS store_data(OPGP_CARD_CONTEXT cardContext, OPGP_CARD_INF
 		goto end;
 	}
 
+    if (dataLength > 256 * maxBlockDataLength) {
+        OPGP_ERROR_CREATE_ERROR(status, OPGP_ERROR_COMMAND_TOO_LARGE, OPGP_stringify_error(OPGP_ERROR_COMMAND_TOO_LARGE));
+        goto end;
+    }
 	do {
 		DWORD remaining = dataLength - offset;
 		DWORD blockDataLength = remaining > maxBlockDataLength ? maxBlockDataLength : remaining;
@@ -9309,6 +9343,13 @@ OPGP_ERROR_STATUS GP211_store_secure_channel_keys(OPGP_CARD_CONTEXT cardContext,
 	BYTE keyIds[4];
 	DWORD numKeys = 0;
 	USHORT keyPurpose = secInfo->secureChannelProtocol;
+
+    if (secInfo->secureChannelProtocol == GP211_SCP04) {
+        return GP211_store_scp04_keys(cardContext, cardInfo, secInfo, AID, AIDLength,
+                keySetVersion, keyType, keyAccessCondition, baseKey ? baseKey : newS_ENC,
+                baseKey ? baseKey : newS_MAC, baseKey ? baseKey : newDEK, keyLength,
+                NULL, 0, NULL, 0, NULL);
+    }
 
 	OPGP_LOG_START(_T("GP211_store_secure_channel_keys"));
 

@@ -323,6 +323,19 @@ static void test_parse_card_capability_vector_1(void **state) {
 	assert_int_equal(info.dapCipherSuites, 0x7B00);
 }
 
+static void test_parse_card_capability_scp04(void **state) {
+	(void)state;
+	BYTE data[] = {0x67, 11, 0xa0, 9, 0x80, 1, GP211_SCP04, 0x85, 4, 1, 0x81, 2, 3};
+	GP211_CARD_CAPABILITY_INFORMATION info;
+	OPGP_ERROR_STATUS status = GP211_parse_card_capability_information(data, sizeof(data), &info);
+	assert_false(OPGP_ERROR_CHECK(status));
+	assert_int_equal(info.scpInformationLength, 1);
+	assert_int_equal(info.scpInformation[0].scp04Configurations, (1 << 1) | (1 << 3));
+	data[sizeof(data) - 1] = 0x81;
+	status = GP211_parse_card_capability_information(data, sizeof(data), &info);
+	assert_int_equal(status.errorCode, OPGP_ERROR_INVALID_RESPONSE_DATA);
+}
+
 static void test_parse_card_capability_vector_2_invalid(void **state) {
 	OPGP_ERROR_STATUS status;
 	GP211_CARD_CAPABILITY_INFORMATION info;
@@ -348,6 +361,7 @@ int main(void) {
 		cmocka_unit_test(test_build_parse_card_recognition_roundtrip),
 		cmocka_unit_test(test_build_parse_card_recognition_roundtrip_multibyte_scp_impl),
 		cmocka_unit_test(test_parse_card_capability_vector_1),
+		cmocka_unit_test(test_parse_card_capability_scp04),
 		cmocka_unit_test(test_parse_card_capability_vector_2_invalid),
 	};
 
