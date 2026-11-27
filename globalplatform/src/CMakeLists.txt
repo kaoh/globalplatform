@@ -221,6 +221,12 @@ IF(TESTING)
     include(AddMockedTest)
 
     IF(UNIX AND NOT APPLE)
+      add_mocked_test(scp04Test
+        SOURCES scp04Test.c testUtil.c ${SOURCES}
+        COMPILE_OPTIONS -I${PCSC_INCLUDE_DIRS} "-fno-lto"
+        MOCKS RAND_bytes
+        LINK_LIBRARIES ${LIBRARIES})
+
       add_mocked_test(scp03Test
         SOURCES scp03Test.c testUtil.c ${SOURCES}
         COMPILE_OPTIONS -I${PCSC_INCLUDE_DIRS} "-fno-lto"
