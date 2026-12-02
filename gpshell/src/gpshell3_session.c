@@ -207,6 +207,11 @@ int gpshell3_session_open(gpshell3_session_t *session, const gpshell3_session_pa
         BYTE *pBase = NULL, *pEnc = NULL, *pMac = NULL, *pDek = NULL;
         BYTE keyLen = 16;
 
+        if (params->key[0] && (params->enc[0] || params->mac[0] || params->dek[0])) {
+            if (out) gpshell3_report_error(out, "INVALID_KEY", "Supply either key or the three separate enc, mac and dek keys");
+            gpshell3_session_close(session);
+            return -1;
+        }
         if (params->key[0] != '\0') {
             if (hex_to_bytes_session(params->key, baseKey, &baseLen) != 0 || (baseLen != 16 && baseLen != 24 && baseLen != 32)) {
                 if (out) gpshell3_report_error(out, "INVALID_KEY", "Invalid base key hex (must be 16, 24, or 32 bytes)");
@@ -245,7 +250,7 @@ int gpshell3_session_open(gpshell3_session_t *session, const gpshell3_session_pa
         rc = gpshell3_mutual_auth(session, params->keyset_version, params->key_index, params->derivation,
                                   sec_level_opt, params->verbose,
                                   pBase, pEnc, pMac, pDek, keyLen,
-                                  scp_opt, scp_impl_opt, scp11_cert, scp11_sd_pub, params->scp11_session_key_len);
+                                  scp_opt, scp_impl_opt, scp11_cert, scp11_sd_pub, params->scp11_session_key_len, params->scp04_config);
 
         /* Cleanse raw memory */
         OPENSSL_cleanse(baseKey, sizeof(baseKey));
@@ -275,6 +280,10 @@ int gpshell3_session_open(gpshell3_session_t *session, const gpshell3_session_pa
                 char scp_str[32];
                 snprintf(scp_str, sizeof(scp_str), "SCP%02d_i%02X", session->current_scp, session->current_scp_impl);
                 gpshell3_output_add_string(out, "protocol", scp_str);
+                if (session->current_scp == GP211_SCP04) {
+                    gpshell3_output_add_int(out, "scp04Config", session->sec.scp04Config);
+                    gpshell3_output_add_int(out, "securityLevel", session->sec.securityLevel);
+                }
             }
         } else {
             FILE *f = out->out_stream ? out->out_stream : stdout;
@@ -289,6 +298,8 @@ int gpshell3_session_open(gpshell3_session_t *session, const gpshell3_session_pa
             fprintf(f, "Session ID: %s\n", session->session_id);
             if (session->is_authenticated) {
                 fprintf(f, "Authenticated via SCP%02d (impl=0x%02X)\n", session->current_scp, session->current_scp_impl);
+                if (session->current_scp == GP211_SCP04)
+                    fprintf(f, "SCP04 configuration %u, security level 0x%02X\n", session->sec.scp04Config, session->sec.securityLevel);
             }
         }
     }
@@ -322,7 +333,13 @@ int gpshell3_session_open_json(gpshell3_session_t *session, const cJSON *args, g
             }
 
             cJSON *kv = cJSON_GetObjectItemCaseSensitive(auth, "keySetVersion");
-            if (kv && cJSON_IsNumber(kv)) params.keyset_version = (BYTE)kv->valuedouble;
+            if (kv) {
+                if (!cJSON_IsNumber(kv) || kv->valueint != kv->valuedouble || kv->valueint < 0 || kv->valueint > 255) {
+                    gpshell3_report_error(out, "INVALID_ARGUMENT", "keySetVersion must be a byte");
+                    return -1;
+                }
+                params.keyset_version = (BYTE)kv->valueint;
+            }
 
             cJSON *ki = cJSON_GetObjectItemCaseSensitive(auth, "keyIndex");
             if (ki && cJSON_IsNumber(ki)) params.key_index = (BYTE)ki->valuedouble;
@@ -355,7 +372,25 @@ int gpshell3_session_open_json(gpshell3_session_t *session, const cJSON *args, g
             if (scp) strncpy(params.scp, scp, sizeof(params.scp) - 1);
 
             cJSON *impl = cJSON_GetObjectItemCaseSensitive(auth, "scpImpl");
-            if (impl && cJSON_IsNumber(impl)) snprintf(params.scp_impl, sizeof(params.scp_impl), "%d", (int)impl->valuedouble);
+            if (impl) {
+                if (!cJSON_IsNumber(impl) || impl->valueint < 0 || impl->valueint > 255 ||
+                        impl->valueint != impl->valuedouble) {
+                    gpshell3_report_error(out, "INVALID_ARGUMENT", "scpImpl must be a byte");
+                    gpshell3_session_zeroize_params(&params);
+                    return -1;
+                }
+                snprintf(params.scp_impl, sizeof(params.scp_impl), "%02X", impl->valueint);
+            }
+            cJSON *config = cJSON_GetObjectItemCaseSensitive(auth, "scp04Config");
+            if (config) {
+                if (!cJSON_IsNumber(config) || config->valuedouble != config->valueint ||
+                        config->valueint < 1 || config->valueint > 3) {
+                    gpshell3_report_error(out, "INVALID_ARGUMENT", "scp04Config must be 1, 2, or 3");
+                    gpshell3_session_zeroize_params(&params);
+                    return -1;
+                }
+                params.scp04_config = (BYTE)config->valueint;
+            }
 
             /* If mode was omitted (not explicitly specified) and key material is present, auto-enable secure_channel */
             if (!mode && (params.key[0] || params.enc[0] || params.mac[0] || params.dek[0])) {
@@ -391,10 +426,11 @@ cJSON *gpshell3_cmd_open_session_input_schema(void) {
     gpshell3_schema_add_prop_string(auth_schema, "dek", "Optional. Explicit static DEK key hex string for sensitive key encryption. Omit unless static DEK differs from master key.", false);
     const char *derivs[] = {"none", "emv", "visa2"};
     gpshell3_schema_add_prop_enum(auth_schema, "derivation", "Optional. Key derivation algorithm ('none', 'emv', 'visa2'). Defaults to 'none' unless using legacy derived key cards.", derivs, 3, false);
-    const char *sec_levels[] = {"auto", "none", "mac", "mac+enc", "mac+rmac", "mac+enc+rmac"};
-    gpshell3_schema_add_prop_enum(auth_schema, "securityLevel", "Optional. Secure channel communication security level ('auto', 'none', 'mac', 'mac+enc', 'mac+rmac', 'mac+enc+rmac'). Defaults to 'auto', which automatically selects the appropriate level based on SCP protocol and implementation mode.", sec_levels, 6, false);
-    const char *scps[] = {"scp01", "scp02", "scp03", "scp11"};
-    gpshell3_schema_add_prop_enum(auth_schema, "scp", "Optional. Secure Channel Protocol ('scp01', 'scp02', 'scp03', 'scp11'). Omit to automatically detect and negotiate the card's supported SCP version.", scps, 4, false);
+    const char *sec_levels[] = {"auto", "none", "mac", "mac+enc", "mac+rmac", "mac+enc+rmac", "mac+enc+rmac+renc"};
+    gpshell3_schema_add_prop_enum(auth_schema, "securityLevel", "Optional. Secure channel security level. Defaults to 'auto', which automatically selects the appropriate level based on SCP protocol and implementation mode.", sec_levels, 7, false);
+    const char *scps[] = {"scp01", "scp02", "scp03", "scp04", "scp11"};
+    gpshell3_schema_add_prop_enum(auth_schema, "scp", "Optional. Secure Channel Protocol ('scp01', 'scp02', 'scp03', 'scp04', 'scp11'). Omit to automatically detect and negotiate the card's supported SCP version.", scps, 5, false);
+    gpshell3_schema_add_prop_int(auth_schema, "scp04Config", "SCP04 configuration: 1 AES-CBC, 2 SM4, 3 AES-GCM", false);
     gpshell3_schema_add_prop_int(auth_schema, "scpImpl", "Optional. SCP implementation mode option bits (e.g. 0x70 for SCP03 i=0x70). Omit to auto-negotiate with the card.", false);
 
     cJSON *props = cJSON_GetObjectItemCaseSensitive(s, "properties");
@@ -411,6 +447,8 @@ cJSON *gpshell3_cmd_open_session_output_schema(void) {
     gpshell3_schema_add_prop_string(s, "atr", "Card Answer To Reset (ATR) in hex", false);
     gpshell3_schema_add_prop_string(s, "selectedIsd", "Selected ISD AID in hex", true);
     gpshell3_schema_add_prop_bool(s, "authenticated", "Whether mutual authentication was established", true);
+    gpshell3_schema_add_prop_int(s, "scp04Config", "Negotiated SCP04 configuration", false);
+    gpshell3_schema_add_prop_int(s, "securityLevel", "Negotiated SCP04 security level", false);
     gpshell3_schema_add_prop_string(s, "protocol", "Negotiated SCP secure channel protocol", false);
     return s;
 }

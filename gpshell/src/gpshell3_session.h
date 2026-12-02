@@ -72,6 +72,7 @@ typedef struct gpshell3_session_params {
     char scp11_cert_file[512];
     char scp11_sd_public_key[128];
     BYTE scp11_session_key_len;
+    BYTE scp04_config;
     int trace;
     int verbose;
 } gpshell3_session_params_t;
@@ -140,7 +141,7 @@ int gpshell3_mutual_auth(gpshell3_session_t *session, BYTE keyset_ver, BYTE key_
                          const BYTE *baseKey, const BYTE *enc_key, const BYTE *mac_key, const BYTE *dek_key,
                          BYTE keyLength, const char *scp_protocol, const char *scp_impl,
                          const char *scp11_cert_file, const char *scp11_sd_public_key,
-                         BYTE scp11SessionKeyLength);
+                         BYTE scp11SessionKeyLength, BYTE scp04Config);
 
 /**
  * Disconnect card, zeroize sensitive credentials, and release OPGP context.

@@ -153,6 +153,14 @@ static int parse_int(const char *s) {
     return (int)strtol(s, NULL, 0);
 }
 
+static int parse_byte_option(const char *text, BYTE *out) {
+    char *end;
+    long value = strtol(text, &end, 0);
+    if (end == text || *end || value < 0 || value > 255) return -1;
+    *out = (BYTE)value;
+    return 0;
+}
+
 static int hex_to_bytes(const char *hex, unsigned char *out, size_t *outlen) {
     size_t len = strlen(hex), i = 0, j = 0;
     if (len % 2 != 0) return -1;
@@ -1461,7 +1469,7 @@ static int mutual_auth(OPGP_CARD_CONTEXT ctx, OPGP_CARD_INFO info, GP211_SECURIT
                        BYTE keyset_ver, BYTE key_index, int derivation, const char *sec_level_opt, int verbose,
                        const BYTE *baseKey_in, const BYTE *enc_in, const BYTE *mac_in, const BYTE *dek_in, BYTE keyLength_in,
                        const char *scp_protocol, const char *scp_impl, const char *scp11_cert_file,
-                       const char *scp11_sd_public_key, BYTE scp11SessionKeyLength) {
+                       const char *scp11_sd_public_key, BYTE scp11SessionKeyLength, BYTE scp04Config) {
     BYTE scp = 0, scpImpl = 0;
     BYTE scp11CertificateData[16384];
     size_t scp11CertificateDataLength = sizeof(scp11CertificateData);
@@ -1476,14 +1484,21 @@ static int mutual_auth(OPGP_CARD_CONTEXT ctx, OPGP_CARD_INFO info, GP211_SECURIT
 
     // Parse SCP protocol if provided
     if (scp_protocol) {
-        scp = (BYTE)parse_int(scp_protocol);
+        if (parse_byte_option(strncmp(scp_protocol, "scp", 3) == 0 ? scp_protocol + 3 : scp_protocol, &scp)) {
+            fprintf(stderr, "Invalid secure channel protocol\n");
+            return -1;
+        }
         if (scp == 1) {
             scp = GP211_SCP01;
             scpImpl = GP211_SCP01_IMPL_i05;
         }
         else if (scp == 2) scp = GP211_SCP02;
         else if (scp == 3) scp = GP211_SCP03;
-        else if (scp == 11) scp = GP211_SCP11;
+        else if (scp == 11 || scp == GP211_SCP11) scp = GP211_SCP11;
+        else if (scp != GP211_SCP04) {
+            fprintf(stderr, "Unsupported secure channel protocol\n");
+            return -1;
+        }
     }
 
     // Parse SCP implementation if provided
@@ -1495,8 +1510,26 @@ static int mutual_auth(OPGP_CARD_CONTEXT ctx, OPGP_CARD_INFO info, GP211_SECURIT
         }
     }
 
-    // Only fetch from card if both are not provided
-    if ((!scp_protocol || !scp_impl) && (scp != GP211_SCP01)) {
+    if (scp04Config) {
+        if (scp_protocol && scp != GP211_SCP04) {
+            fprintf(stderr, "--scp04-config requires SCP04\n");
+            return -1;
+        }
+        scp = GP211_SCP04;
+    }
+    // SCP04 obtains its implementation option from INITIALIZE UPDATE.
+    if (scp_protocol && !scp_impl && scp != GP211_SCP01 && scp != GP211_SCP04) {
+        GP211_CARD_RECOGNITION_DATA recognition;
+        OPGP_ERROR_STATUS status = GP211_get_card_recognition_data(ctx, info, sec, &recognition);
+        if (!OPGP_ERROR_CHECK(status)) {
+            for (DWORD i = 0; i < recognition.scpLength; ++i) {
+                if (recognition.scp[i] == scp) {
+                    scpImpl = recognition.scpImpl[i];
+                    break;
+                }
+            }
+        }
+    } else if (!scp_protocol && scp != GP211_SCP04) {
         OPGP_ERROR_STATUS s = GP211_get_secure_channel_protocol_details(ctx, info, sec, &scp, &scpImpl);
         if (!status_ok(s, false)) {
             if (verbose) fprintf(stderr, "Failed to get SCP details, trying to auto-detect\n");
@@ -1594,7 +1627,29 @@ static int mutual_auth(OPGP_CARD_CONTEXT ctx, OPGP_CARD_INFO info, GP211_SECURIT
     if (derivation == 1) deriv = OPGP_DERIVATION_METHOD_VISA2;
     else if (derivation == 2) deriv = OPGP_DERIVATION_METHOD_EMV_CPS11;
     OPGP_ERROR_STATUS s2;
-    s2 = GP211_mutual_authentication(ctx, info, baseKey, S_ENC, S_MAC, DEK, keyLength,
+    if (scp == GP211_SCP04) {
+        if (derivation || (!hasBaseOnly && !(enc_in && mac_in && dek_in))) {
+            fprintf(stderr, "SCP04 requires explicit static keys with no legacy diversification\n");
+            return -1;
+        }
+        const char *names[] = {"none", "mac", "mac+enc", "mac+rmac", "mac+enc+rmac", "mac+enc+rmac+renc"};
+        const BYTE levels[] = {0, 1, 3, 0x11, 0x13, 0x33};
+        secLevel = GP211_SCP04_AUTO;
+        if (sec_level_opt && strcmp(sec_level_opt, "auto")) {
+            for (size_t i = 0; i < sizeof(levels); i++)
+                if (!strcmp(names[i], sec_level_opt)) secLevel = levels[i];
+            if (secLevel == GP211_SCP04_AUTO) {
+                fprintf(stderr, "Invalid SCP04 security level\n");
+                return -1;
+            }
+        }
+        s2 = GP211_scp04_authenticate(ctx, info, S_ENC, S_MAC, DEK, keyLength, keyset_ver,
+                scp04Config, scp_impl ? scpImpl : GP211_SCP04_AUTO, secLevel, sec);
+        scpImpl = sec->secureChannelProtocolImpl;
+        if (!OPGP_ERROR_CHECK(s2) && verbose)
+            fprintf(stderr, "SCP04 configuration %u, i=0x%02X, security level 0x%02X\n",
+                    sec->scp04Config, scpImpl, sec->securityLevel);
+    } else s2 = GP211_mutual_authentication(ctx, info, baseKey, S_ENC, S_MAC, DEK, keyLength,
                                      keyset_ver, key_index, scp, scpImpl, secLevel, deriv,
                                      certOceEcka, certOceEckaLength,
                                      sdPublicKey, sdPublicKeyLength, sdPublicKeyFileNamePtr,
@@ -1872,11 +1927,11 @@ int gpshell3_mutual_auth(gpshell3_session_t *session, BYTE keyset_ver, BYTE key_
                          const BYTE *baseKey, const BYTE *enc_key, const BYTE *mac_key, const BYTE *dek_key,
                          BYTE keyLength, const char *scp_protocol, const char *scp_impl,
                          const char *scp11_cert_file, const char *scp11_sd_public_key,
-                         BYTE scp11SessionKeyLength) {
+                         BYTE scp11SessionKeyLength, BYTE scp04Config) {
     if (!session || !session->is_connected) return -1;
     int rc = mutual_auth(session->ctx, session->info, &session->sec, keyset_ver, key_index, derivation,
                          sec_level_opt, verbose, baseKey, enc_key, mac_key, dek_key, keyLength,
-                         scp_protocol, scp_impl, scp11_cert_file, scp11_sd_public_key, scp11SessionKeyLength);
+                         scp_protocol, scp_impl, scp11_cert_file, scp11_sd_public_key, scp11SessionKeyLength, scp04Config);
     if (rc == 0) {
         session->is_authenticated = true;
         session->current_scp = g_current_scp;
@@ -5226,6 +5281,12 @@ static int cmd_card_capability(OPGP_CARD_CONTEXT ctx, OPGP_CARD_INFO info, GP211
                 gp211_scp_supported_key_sizes_to_string(data.scpInformation[i].supportedKeySizes, kbuf, sizeof(kbuf));
                 cJSON_AddStringToObject(scp_obj, "supportedKeySizes", kbuf);
             }
+            if (data.scpInformation[i].scpIdentifier == GP211_SCP04) {
+                cJSON *configs = cJSON_AddArrayToObject(scp_obj, "scp04Configurations");
+                for (int id = 1; id <= 3; id++)
+                    if (data.scpInformation[i].scp04Configurations & (1 << id))
+                        cJSON_AddItemToArray(configs, cJSON_CreateNumber(id));
+            }
             cJSON_AddItemToArray(scp_arr, scp_obj);
         }
         gpshell3_output_add_array(out, "scpList", scp_arr);
@@ -5289,6 +5350,12 @@ static int cmd_card_capability(OPGP_CARD_CONTEXT ctx, OPGP_CARD_INFO info, GP211
                     printf("%s : %s\n", label, kbuf);
                 }
             }
+        }
+        if (data.scpInformation[i].scpIdentifier == GP211_SCP04) {
+            printf("SCP04 configurations:");
+            for (int id = 1; id <= 3; id++)
+                if (data.scpInformation[i].scp04Configurations & (1 << id)) printf(" %02X", id);
+            printf("\n");
         }
         if (data.scpInformation[i].tlsCipherSuitesLength > 0) {
             if (data.scpInformationLength == 1) snprintf(label, sizeof(label), "SCP TLS Cipher Suites");

@@ -35,11 +35,16 @@ Unless otherwise specified, `gpshell3` will:
 - `A0000001510000`   (GP 2.1.1 CM)
 - `A000000003000000` (OP 2.0.1 CM)
 
---sec <mac|mac+enc|mac+enc+rmac>
-:  Secure Channel security level. Default: `mac+enc`.
+--sec <level>
+:  Secure channel security level. The default `auto` uses the selected protocol and implementation options. See below for SCP04 levels.
 
 --scp <protocol>
-:  Secure Channel Protocol number, e.g. `1`, `2`, `3`, `11`. `0x11` is also accepted for SCP11. Normally auto-detected.
+:  Secure Channel Protocol number, e.g. `1`, `2`, `3`, `4`, `11`. `0x11` is also accepted for SCP11. Normally auto-detected.
+
+--scp04-config <1|2|3>
+:  Select an Amendment K v1.0.2 configuration. Use `1` for AES-CBC, `2` for SM4-CBC, or `3` for AES-GCM. With `--scp 4` alone, gpshell3 reads the selected Security Domain's configuration list and uses the sole supported choice. Supply this option when several choices are available. The card reports the independent implementation option `i` during authentication.
+
+SCP04 requires explicit `--enc`, `--mac`, and `--dek` values of equal length, or an explicit `--key` when all three static key values are identical. AES supports 16, 24, and 32 bytes. SM4 uses 16 bytes. The SCP04 security levels accepted by `--sec` are `none`, `mac`, `mac+enc`, `mac+rmac`, `mac+enc+rmac`, and `mac+enc+rmac+renc`. The default `auto` selects command encryption and the strongest response protection supported by the card.
 
 --scp-impl <impl>
 :  SCP implementation as a hex value (e.g., `15`, `55`). Normally auto-detected.

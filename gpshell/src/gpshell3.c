@@ -85,9 +85,10 @@ static void print_usage(const char *prog) {
         "  -r, --reader <name|num>    PC/SC reader name or number (1-based) (default: auto first present)\n"
         "  --protocol <auto|t0|t1>    Transport protocol (default: auto)\n"
         "  --sd <aidhex>             ISD AID hex; default tries A000000151000000 then A0000001510000 then A000000003000000 then A0000000030000\n"
-        "  --sec <auto|mac|mac+enc|mac+enc+rmac>\n"
+        "  --sec <auto|none|mac|mac+enc|mac+rmac|mac+enc+rmac|mac+enc+rmac+renc>\n"
         "                            Secure channel security level (default: auto)\n"
-        "  --scp <protocol>           SCP protocol as digit (e.g., 1, 2, 3, 11; 0x11 also accepted)\n"
+        "  --scp <protocol>           SCP protocol as digit (e.g., 1, 2, 3, 4, 11; 0x11 also accepted)\n"
+        "  --scp04-config <1|2|3>     SCP04 AES-CBC, SM4, or AES-GCM configuration\n"
         "  --scp-impl <impl>          SCP implementation as hex (e.g., 15, 55)\n"
         "  --scp11-cert <file>        SCP11 OCE certificate chain file for PERFORM SECURITY OPERATION (DER TLV chain/BF21)\n"
         "  --scp11-sd-public-key <hex|pem>\n"
@@ -124,7 +125,7 @@ int main(int argc, char **argv) {
     int verbose = 0, trace = 0; BYTE keyset_ver = 0, key_index = 0; int derivation = 0;
     BYTE baseKey[32] = {0}, enc_key[32] = {0}, mac_key[32] = {0}, dek_key[32] = {0};
     BYTE keyLength = 0;
-    BYTE scp11SessionKeyLength = 16;
+    BYTE scp11SessionKeyLength = 16, scp04Config = 0;
     const char *scp_protocol = NULL, *scp_impl = NULL;
     const char *scp11_cert_file = NULL;
     const char *scp11_sd_public_key = NULL;
@@ -153,6 +154,13 @@ int main(int argc, char **argv) {
         else if (!strcmp(argv[i], "-r") || !strcmp(argv[i], "--reader")) { if (i + 1 < argc) reader = argv[++i]; }
         else if (!strcmp(argv[i], "--protocol") && i + 1 < argc) { protocol = argv[++i]; }
         else if (!strcmp(argv[i], "--scp") && i + 1 < argc) { scp_protocol = argv[++i]; }
+        else if (!strcmp(argv[i], "--scp04-config")) {
+            if (++i >= argc || strlen(argv[i]) != 1 || argv[i][0] < '1' || argv[i][0] > '3') {
+                fprintf(stderr, "--scp04-config requires 1, 2, or 3\n");
+                return 2;
+            }
+            scp04Config = (BYTE)(argv[i][0] - '0');
+        }
         else if (!strcmp(argv[i], "--scp-impl") && i + 1 < argc) { scp_impl = argv[++i]; }
         else if (!strcmp(argv[i], "--scp11-cert") && i + 1 < argc) { scp11_cert_file = argv[++i]; }
         else if (!strcmp(argv[i], "--scp11-sd-public-key") && i + 1 < argc) { scp11_sd_public_key = argv[++i]; }
@@ -164,7 +172,16 @@ int main(int argc, char **argv) {
             }
             scp11SessionKeyLength = (BYTE)parsedLength;
         }
-        else if (!strcmp(argv[i], "--kv") && i + 1 < argc) { keyset_ver = (BYTE)parse_int(argv[++i]); }
+        else if (!strcmp(argv[i], "--kv") && i + 1 < argc) {
+            char *end;
+            const char *version = argv[++i];
+            long value = strtol(version, &end, 0);
+            if (end == version || *end || value < 0 || value > 255) {
+                fprintf(stderr, "--kv requires a key version between 0 and 255\n");
+                return 2;
+            }
+            keyset_ver = (BYTE)value;
+        }
         else if (!strcmp(argv[i], "--idx") && i + 1 < argc) { key_index = (BYTE)parse_int(argv[++i]); }
         else if (!strcmp(argv[i], "--derive") && i + 1 < argc) {
             const char *d = argv[++i];
@@ -309,7 +326,7 @@ int main(int argc, char **argv) {
         if (gpshell3_mutual_auth(&session, keyset_ver, key_index, derivation, sec_level_opt, verbose,
                                  baseKeyPtr, encKeyPtr, macKeyPtr, dekKeyPtr, keyLength,
                                  scp_protocol, scp_impl, scp11_cert_file, scp11_sd_public_key,
-                                 scp11SessionKeyLength) != 0) {
+                                 scp11SessionKeyLength, scp04Config) != 0) {
             gpshell3_report_error(&out, "AUTH_FAILED", "Mutual authentication failed");
             gpshell3_output_flush(&out);
             gpshell3_session_close(&session);

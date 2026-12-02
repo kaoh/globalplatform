@@ -49,7 +49,7 @@ int gpshell3_mutual_auth(gpshell3_session_t *session, BYTE keyset_ver, BYTE key_
                          const BYTE *baseKey, const BYTE *enc_key, const BYTE *mac_key, const BYTE *dek_key,
                          BYTE keyLength, const char *scp_protocol, const char *scp_impl,
                          const char *scp11_cert_file, const char *scp11_sd_public_key,
-                         BYTE scp11SessionKeyLength);
+                         BYTE scp11SessionKeyLength, BYTE scp04Config);
 
 /* Global error propagation helpers */
 void gpshell3_clear_last_opgp_error(void);

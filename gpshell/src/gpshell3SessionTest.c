@@ -206,7 +206,9 @@ static void test_session_mcp_tool_schemas(void **state) {
     assert_non_null(sec_level);
     cJSON *sec_enum = cJSON_GetObjectItemCaseSensitive(sec_level, "enum");
     assert_non_null(sec_enum);
-    assert_int_equal(cJSON_GetArraySize(sec_enum), 6);
+    assert_int_equal(cJSON_GetArraySize(sec_enum), 7);
+    assert_non_null(cJSON_GetObjectItemCaseSensitive(auth_props, "scp04Config"));
+    assert_string_equal(cJSON_GetArrayItem(sec_enum, 6)->valuestring, "mac+enc+rmac+renc");
     cJSON_Delete(in_open);
 
     cJSON *out_open = gpshell3_cmd_open_session_output_schema();
