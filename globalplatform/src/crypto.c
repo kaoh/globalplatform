@@ -3520,6 +3520,7 @@ static OPGP_ERROR_STATUS extract_x509_authority_key_identifier(const BYTE *certi
 	X509 *certificate = NULL;
 	AUTHORITY_KEYID *authorityKeyIdentifier = NULL;
 	const unsigned char *parsePtr;
+	int keyIdLength;
 
 	parsePtr = certificateData;
 	certificate = d2i_X509(NULL, &parsePtr, (long)certificateDataLength);
@@ -3529,19 +3530,23 @@ static OPGP_ERROR_STATUS extract_x509_authority_key_identifier(const BYTE *certi
 	}
 
 	authorityKeyIdentifier = X509_get_ext_d2i(certificate, NID_authority_key_identifier, NULL, NULL);
-	if (authorityKeyIdentifier == NULL || authorityKeyIdentifier->keyid == NULL
-			|| authorityKeyIdentifier->keyid->length <= 0) {
+	if (authorityKeyIdentifier == NULL || authorityKeyIdentifier->keyid == NULL) {
 		OPGP_ERROR_CREATE_ERROR(status, OPGP_ERROR_INVALID_RESPONSE_DATA, OPGP_stringify_error(OPGP_ERROR_INVALID_RESPONSE_DATA));
 		goto end;
 	}
 
-	if ((DWORD)authorityKeyIdentifier->keyid->length > *authorityIdentifierLength) {
+	keyIdLength = ASN1_STRING_length(authorityKeyIdentifier->keyid);
+	if (keyIdLength <= 0) {
+		OPGP_ERROR_CREATE_ERROR(status, OPGP_ERROR_INVALID_RESPONSE_DATA, OPGP_stringify_error(OPGP_ERROR_INVALID_RESPONSE_DATA));
+		goto end;
+	}
+	if ((DWORD)keyIdLength > *authorityIdentifierLength) {
 		OPGP_ERROR_CREATE_ERROR(status, OPGP_ERROR_INSUFFICIENT_BUFFER, OPGP_stringify_error(OPGP_ERROR_INSUFFICIENT_BUFFER));
 		goto end;
 	}
-	memcpy(authorityIdentifier, authorityKeyIdentifier->keyid->data,
-			(size_t)authorityKeyIdentifier->keyid->length);
-	*authorityIdentifierLength = (DWORD)authorityKeyIdentifier->keyid->length;
+	memcpy(authorityIdentifier, ASN1_STRING_get0_data(authorityKeyIdentifier->keyid),
+			(size_t)keyIdLength);
+	*authorityIdentifierLength = (DWORD)keyIdLength;
 	OPGP_ERROR_CREATE_NO_ERROR(status);
 
 end:
