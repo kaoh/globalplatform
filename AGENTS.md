@@ -56,6 +56,8 @@ Dependencies commonly needed on Linux: C compiler, CMake, pkg-config, PC/SC Lite
 
 ## Test Commands
 
+On pull requests, `.github/workflows/unit-tests.yml` runs the cardless Linux suite with system OpenSSL 3.x and a private OpenSSL 4.0.0 build. Both jobs check that all nine library tests are registered and run every non-integration test.
+
 Run unit tests without integration tests:
 
 ```sh

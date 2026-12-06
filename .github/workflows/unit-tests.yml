@@ -1,0 +1,79 @@
+name: Cardless unit tests
+
+on: pull_request
+
+permissions:
+  contents: read
+
+jobs:
+  unit-tests:
+    name: Linux / OpenSSL ${{ matrix.openssl }}
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        openssl: ['3.x', '4.0.0']
+    env:
+      EXPECTED_OPENSSL: ${{ matrix.openssl }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential cmake pkg-config pandoc \
+            libcmocka-dev libpcsclite-dev libssl-dev zlib1g-dev
+
+      - name: Install private OpenSSL
+        if: matrix.openssl != '3.x'
+        working-directory: ${{ runner.temp }}
+        run: |
+          release="openssl-$EXPECTED_OPENSSL"
+          curl -fsSL --retry 3 -o "$release.tar.gz" \
+            "https://github.com/openssl/openssl/releases/download/$release/$release.tar.gz"
+          echo "c32cf49a959c4f345f9606982dd36e7d28f7c58b19c2e25d75624d2b3d2f79ac  $release.tar.gz" | sha256sum -c -
+          tar -xzf "$release.tar.gz"
+          cd "$release"
+          prefix="$RUNNER_TEMP/openssl"
+          ./Configure shared no-tests --prefix="$prefix" --libdir=lib
+          make -j4
+          make install_sw
+          echo "OPENSSL_ROOT_DIR=$prefix" >> "$GITHUB_ENV"
+          echo "LD_LIBRARY_PATH=$prefix/lib" >> "$GITHUB_ENV"
+
+      - name: Configure and build
+        run: |
+          cmake -S . -B out/build/ci -DCMAKE_BUILD_TYPE=Release \
+            -DTESTING=ON -DTOOLS=ON -DINTEGRATION_TESTING=OFF
+          cmake --build out/build/ci --parallel 4
+
+      - name: Verify OpenSSL headers and runtime library
+        shell: bash
+        run: |
+          include_dir=$(sed -n 's/^OPENSSL_INCLUDE_DIR:PATH=//p' out/build/ci/CMakeCache.txt)
+          test -d "$include_dir/openssl"
+          version=$(printf '#include <openssl/opensslv.h>\nOPENSSL_VERSION_STR\n' |
+            cc -I"$include_dir" -E -P -x c - | tail -1 | tr -d '"')
+          library=$(ldd out/build/ci/globalplatform/src/scp11Test | awk '/libcrypto\.so/ {print $3}')
+          echo "OpenSSL headers: $version ($include_dir); scp11Test libcrypto: $library"
+          if [[ $EXPECTED_OPENSSL == '3.x' ]]; then
+            [[ $version == 3.* && $library -ef /usr/lib/x86_64-linux-gnu/libcrypto.so.3 ]]
+          else
+            [[ $version == "$EXPECTED_OPENSSL" && $library -ef "$OPENSSL_ROOT_DIR/lib/libcrypto.so.4" ]]
+          fi
+
+      - name: Check cardless test inventory
+        run: |
+          ctest --test-dir out/build/ci -LE integration --show-only=json-v1 > "$RUNNER_TEMP/tests.json"
+          python3 - "$RUNNER_TEMP/tests.json" <<'PY'
+          import json, sys
+          expected = set('''scp01Test scp02Test scp03Test scp11Test cryptoTest
+                            statusTest installDataTest getDataTest storeDataTest'''.split())
+          with open(sys.argv[1]) as inventory:
+              missing = expected - {test['name'] for test in json.load(inventory)['tests']}
+          if missing:
+              sys.exit('Missing cardless tests: ' + ', '.join(sorted(missing)))
+          PY
+
+      - name: Run cardless tests
+        run: ctest --test-dir out/build/ci -LE integration --output-on-failure --no-tests=error
