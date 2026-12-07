@@ -439,6 +439,22 @@ Options:
 - `--new-kv <ver>`: New key set version when replacing keys, defaults to 1 (optional).
 - `--type` defaults to `aes`.
 
+### Provision SCP04 authentication keys
+
+Use `put-auth --target-scp 4` to provision the first SCP04 key set over an authorized SCP03 session. An active SCP04 session also selects this storage format for key rotation. Use `--target-aid` for the destination SD, or omit it to use the selected SD. Supply the destination version with `--new-kv`. The card loads or replaces keys at that version. To change the configuration restrictions of an existing key set, load a new version.
+
+`--config-list` replaces the domain's configuration list before loading the keys. It accepts concatenated hex bytes such as `0103`. Omit it to use the existing list. `--key-configs` optionally limits the new key set to a subset compatible with its type, `aes` or `sm4`. The active channel's DEK protects the new keys.
+
+```sh
+gpshell3 --scp 3 --enc "$CURRENT_ENC" --mac "$CURRENT_MAC" --dek "$CURRENT_DEK" \
+  put-auth --target-scp 4 --target-aid "$SD_AID" --new-kv 2 --type aes \
+  --config-list 0103 --key-configs 03 --enc "$NEW_ENC" --mac "$NEW_MAC" --dek "$NEW_DEK"
+gpshell3 --scp 4 --scp04-config 3 --kv 2 --sd "$SD_AID" \
+  --enc "$NEW_ENC" --mac "$NEW_MAC" --dek "$NEW_DEK" store "$APPLET_AID" "$DATA_HEX"
+```
+
+For MCP use `gpshell3_open_session` with `authentication.scp` set to `scp04` and optional integer `scp04Config` inside `authentication`. The result includes the configuration and security level. `gpshell3_put_auth` accepts `targetScp`, `targetAid`, `newKeySetVersion`, `configList`, and `keyConfigs`.
+
 ## put-key
 
 Put (add or replace) a key in a key set.

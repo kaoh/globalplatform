@@ -34,6 +34,7 @@
 #endif
 
 #include <stdio.h>
+#include <openssl/crypto.h>
 #include <stdlib.h>
 #include <string.h>
 #include <ctype.h>
@@ -3617,12 +3618,29 @@ static int cmd_put_key(OPGP_CARD_CONTEXT ctx, OPGP_CARD_INFO info, GP211_SECURIT
     return -1;
 }
 
-static int cmd_put_auth(OPGP_CARD_CONTEXT ctx, OPGP_CARD_INFO info, GP211_SECURITY_INFO *sec, int argc, char **argv) {
+static int cmd_put_auth(OPGP_CARD_CONTEXT ctx, OPGP_CARD_INFO info, GP211_SECURITY_INFO *sec,
+        int argc, char **argv, gpshell3_output_ctx_t *out) {
     BYTE setVer=1, newSetVer=1; const char *base=NULL, *enc=NULL, *mac=NULL, *dek=NULL;
     const char *type="aes", *derive="none";
+    const char *target = NULL, *destination = NULL, *configs = NULL, *restrictions = NULL;
+    bool newVersionSpecified = false, versionSpecified = false;
     for (int i=0;i<argc;i++) {
-        if ((strcmp(argv[i], "--kv")==0 || strcmp(argv[i], "--key-set-version")==0) && i+1<argc) setVer=(BYTE)parse_int(argv[++i]);
-        else if ((strcmp(argv[i], "--new-kv")==0 || strcmp(argv[i], "--new-key-set-version")==0) && i+1<argc) newSetVer=(BYTE)parse_int(argv[++i]);
+        if ((strcmp(argv[i], "--kv")==0 || strcmp(argv[i], "--key-set-version")==0) && i+1<argc) {
+            if (parse_byte_option(argv[++i], &setVer)) {
+                gpshell3_report_error(out, "INVALID_ARGUMENT", "Key version must be between 0 and 255");
+                return -1;
+            }
+            versionSpecified = true;
+        } else if ((strcmp(argv[i], "--new-kv")==0 || strcmp(argv[i], "--new-key-set-version")==0) && i+1<argc) {
+            if (parse_byte_option(argv[++i], &newSetVer)) {
+                gpshell3_report_error(out, "INVALID_ARGUMENT", "New key version must be between 0 and 255");
+                return -1;
+            }
+            newVersionSpecified = true;
+        } else if (!strcmp(argv[i], "--target-scp") && i+1<argc) target = argv[++i];
+        else if (!strcmp(argv[i], "--target-aid") && i+1<argc) destination = argv[++i];
+        else if (!strcmp(argv[i], "--config-list") && i+1<argc) configs = argv[++i];
+        else if (!strcmp(argv[i], "--key-configs") && i+1<argc) restrictions = argv[++i];
         else if (strcmp(argv[i], "--base")==0 && i+1<argc) base=argv[++i];
         else if (strcmp(argv[i], "--key")==0 && i+1<argc) base=argv[++i];
         else if (strcmp(argv[i], "--enc")==0 && i+1<argc) enc=argv[++i];
@@ -3630,6 +3648,10 @@ static int cmd_put_auth(OPGP_CARD_CONTEXT ctx, OPGP_CARD_INFO info, GP211_SECURI
         else if (strcmp(argv[i], "--dek")==0 && i+1<argc) dek=argv[++i];
         else if ((strcmp(argv[i], "--type")==0 || strcmp(argv[i], "--key-type")==0) && i+1<argc) type=argv[++i];
         else if (strcmp(argv[i], "--derive")==0 && i+1<argc) derive=argv[++i];
+        else {
+            gpshell3_report_error(out, "INVALID_ARGUMENT", "Unknown or incomplete put-auth option");
+            return -1;
+        }
     }
     if (base && (enc || mac || dek)) {
         fprintf(stderr, "put-auth: use either --base/--key OR all of --enc/--mac/--dek\n");
@@ -3637,6 +3659,71 @@ static int cmd_put_auth(OPGP_CARD_CONTEXT ctx, OPGP_CARD_INFO info, GP211_SECURI
     }
     if (!base && !(enc && mac && dek)) {
         fprintf(stderr, "put-auth: specify either --base/--key <hex> or --enc/--mac/--dek <hex>\n");
+        return -1;
+    }
+
+    if (target && strcmp(target, "4") && strcmp(target, "scp04")) {
+        fprintf(stderr, "put-auth: --target-scp accepts 4 for Amendment K key loading\n");
+        return -1;
+    }
+    if (target || sec->secureChannelProtocol == GP211_SCP04) {
+        BYTE aid[16], configList[3], keyConfigs[3], keys[3][32], completed = 0;
+        size_t aidLen = sizeof(aid), configLen = 0, restrictionLen = 0;
+        BYTE typeId = !strcmp(type, "aes") ? GP211_KEY_TYPE_AES : GP211_KEY_TYPE_SM4;
+        if ((strcmp(type, "aes") && strcmp(type, "sm4")) || strcmp(derive, "none")) {
+            fprintf(stderr, "SCP04 key loading requires AES or SM4 static keys\n");
+            return -1;
+        }
+        if (destination) {
+            if (hex_to_bytes(destination, aid, &aidLen) || aidLen < 5) return -1;
+        } else {
+            aidLen = g_selected_isd_len;
+            if (aidLen < 5 || aidLen > sizeof(aid)) {
+                fprintf(stderr, "put-auth: specify --target-aid for the destination SD\n");
+                return -1;
+            }
+            memcpy(aid, g_selected_isd, aidLen);
+        }
+        if (configs) {
+            configLen = sizeof(configList);
+            if (hex_to_bytes(configs, configList, &configLen) || !configLen) return -1;
+        }
+        if (restrictions) {
+            restrictionLen = sizeof(keyConfigs);
+            if (hex_to_bytes(restrictions, keyConfigs, &restrictionLen) || !restrictionLen) return -1;
+        }
+        if (!newVersionSpecified && !versionSpecified) {
+            fprintf(stderr, "put-auth: supply the destination key version with --new-kv\n");
+            return -1;
+        }
+        if (versionSpecified && newVersionSpecified && setVer && setVer != newSetVer) {
+            gpshell3_report_error(out, "INVALID_ARGUMENT", "SCP04 STORE DATA addresses one destination key version");
+            return -1;
+        }
+        const char *values[] = {base ? base : enc, base ? base : mac, base ? base : dek};
+        size_t keyLen = 0;
+        for (size_t j = 0; j < 3; ++j) {
+            size_t len = sizeof(keys[j]);
+            if (hex_to_bytes(values[j], keys[j], &len) || (j && keyLen != len)) {
+                OPENSSL_cleanse(keys, sizeof(keys));
+                fprintf(stderr, "put-auth: invalid or unequal key lengths\n");
+                return -1;
+            }
+            keyLen = len;
+        }
+        OPGP_ERROR_STATUS status = GP211_store_scp04_keys(ctx, info, sec, aid, (BYTE)aidLen,
+                newVersionSpecified ? newSetVer : setVer, typeId, GP211_SCP04_DEFAULT_ACCESS, keys[0], keys[1], keys[2], (BYTE)keyLen,
+                configList, (BYTE)configLen, keyConfigs, (BYTE)restrictionLen, &completed);
+        OPENSSL_cleanse(keys, sizeof(keys));
+        if (!status_ok(status, true)) {
+            gpshell3_report_opgp_error(out, NULL, status, "%s", completed == GP211_SCP04_CONFIG_LIST_STORED ?
+                    "Configuration list stored. Key storage was not confirmed." : "No SCP04 write confirmed.");
+            return -1;
+        }
+        return 0;
+    }
+    if (destination || configs || restrictions) {
+        fprintf(stderr, "put-auth: SCP04 provisioning options require --target-scp 4\n");
         return -1;
     }
 
@@ -7234,8 +7321,17 @@ int gpshell3_cmd_put_key_cmd(gpshell3_session_t *session, cJSON *args, gpshell3_
 /* 38. put-auth */
 cJSON *gpshell3_cmd_put_auth_input_schema(void) {
     cJSON *s = gpshell3_schema_object();
-    gpshell3_schema_add_prop_int(s, "keySetVersion", "Key set version", true);
-    gpshell3_schema_add_prop_string(s, "key", "Authentication key (hex)", true);
+    gpshell3_schema_add_prop_int(s, "keySetVersion", "Key set version", false);
+    gpshell3_schema_add_prop_int(s, "newKeySetVersion", "Destination key version", false);
+    gpshell3_schema_add_prop_string(s, "key", "Shared key value (hex), or supply enc, mac and dek", false);
+    gpshell3_schema_add_prop_string(s, "enc", "New ENC key in hex", false);
+    gpshell3_schema_add_prop_string(s, "mac", "New MAC key in hex", false);
+    gpshell3_schema_add_prop_string(s, "dek", "New DEK in hex", false);
+    gpshell3_schema_add_prop_string(s, "type", "aes, sm4 (SCP04), or 3des", false);
+    gpshell3_schema_add_prop_int(s, "targetScp", "Set to 4 to load SCP04 keys over SCP03 or SCP04", false);
+    gpshell3_schema_add_prop_string(s, "targetAid", "Destination Security Domain AID in hex", false);
+    gpshell3_schema_add_prop_string(s, "configList", "Replace the SD configuration list with these hex bytes", false);
+    gpshell3_schema_add_prop_string(s, "keyConfigs", "Optional configuration IDs for this key set in hex", false);
     return s;
 }
 cJSON *gpshell3_cmd_put_auth_output_schema(void) {
@@ -7247,7 +7343,7 @@ int gpshell3_cmd_put_auth_cli(gpshell3_session_t *session, int argc, char **argv
     gpshell3_output_set_command(out, "gpshell3_put_auth");
     if (!session || !session->is_connected) { gpshell3_report_error(out, "SESSION_REQUIRED", "put-auth requires active session"); return -1; }
     sync_session_globals_to(session);
-    int rc = cmd_put_auth(session->ctx, session->info, &session->sec, argc, argv);
+    int rc = cmd_put_auth(session->ctx, session->info, &session->sec, argc, argv, out);
     if (rc == 0 && out && out->mode == OUTPUT_FORMAT_JSON) gpshell3_output_add_bool(out, "authUpdated", true);
     sync_session_globals_from(session);
     return rc;

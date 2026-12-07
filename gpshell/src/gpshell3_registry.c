@@ -353,7 +353,7 @@ static const gpshell3_cmd_def_t s_command_registry[] = {
               true, true, put_key),
 
     CMD_ENTRY("put-auth", "gpshell3_put_auth",
-              "Use this when the user asks to perform a gpshell / gpshell3 put-auth command to store authentication credentials (e.g. password, PIN, or token data) on the smart card. Returns credential storage success status. Requires an open card session created via prerequisite tool gpshell3_open_session; the card may require authentication.",
+              "Use this when the user asks to load or rotate secure channel keys with gpshell3 put-auth. Requires an authenticated session from gpshell3_open_session. To load SCP04 keys over SCP03 or SCP04, select targetScp 4 and the destination key version. Returns key storage status.",
               true, true, put_auth),
 
     CMD_ENTRY("put-dm-token", "gpshell3_put_dm_token",
