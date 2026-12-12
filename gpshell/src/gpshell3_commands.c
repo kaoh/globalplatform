@@ -5176,7 +5176,7 @@ static int cmd_store(OPGP_CARD_CONTEXT ctx, OPGP_CARD_INFO info, GP211_SECURITY_
         return -1;
     }
 
-    printf("Store data successful\n");
+
     return 0;
 }
 
@@ -7098,7 +7098,10 @@ int gpshell3_cmd_scp11_store_cert_cli(gpshell3_session_t *session, int argc, cha
     if (!session || !session->is_connected) { gpshell3_report_error(out, "SESSION_REQUIRED", "scp11-store-cert requires active session"); return -1; }
     sync_session_globals_to(session);
     int rc = cmd_scp11_store_cert(session->ctx, session->info, &session->sec, argc, argv);
-    if (rc == 0 && out && out->mode == OUTPUT_FORMAT_JSON) gpshell3_output_add_bool(out, "stored", true);
+    if (rc == 0 && out) {
+        if (out->mode == OUTPUT_FORMAT_JSON) gpshell3_output_add_bool(out, "stored", true);
+        else fprintf(out->out_stream ? out->out_stream : stdout, "Store data successful\n");
+    }
     sync_session_globals_from(session);
     return rc;
 }
@@ -7529,6 +7532,10 @@ int gpshell3_cmd_status_cmd(gpshell3_session_t *session, cJSON *args, gpshell3_o
 /* 45. store */
 cJSON *gpshell3_cmd_store_input_schema(void) {
     cJSON *s = gpshell3_schema_object();
+    gpshell3_schema_add_prop_string(s, "aid", "Destination application or Security Domain AID (hex)", true);
+    gpshell3_schema_add_prop_string(s, "format", "noinfo, dgi, or ber", false);
+    gpshell3_schema_add_prop_string(s, "encryption", "noinfo, app, or enc", false);
+    gpshell3_schema_add_prop_bool(s, "response", "Request response data", false);
     gpshell3_schema_add_prop_string(s, "data", "Raw data to store (hex)", true);
     return s;
 }
@@ -7547,8 +7554,28 @@ int gpshell3_cmd_store_cli(gpshell3_session_t *session, int argc, char **argv, g
     return rc;
 }
 int gpshell3_cmd_store_cmd(gpshell3_session_t *session, cJSON *args, gpshell3_output_ctx_t *out) {
-    int argc = 0; char **argv = json_to_argv(args, &argc);
-    int rc = gpshell3_cmd_store_cli(session, argc, argv, out);
-    free_argv(argc, argv);
-    return rc;
+    char *argv[8];
+    int argc = 0;
+    const char *options[] = {"encryption", "format"};
+    char *flags[] = {"--encryption", "--format"};
+    for (size_t i = 0; i < 2; i++) {
+        char *value = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(args, options[i]));
+        if (value) {
+            argv[argc++] = flags[i];
+            argv[argc++] = value;
+        }
+    }
+    if (cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(args, "response"))) {
+        argv[argc++] = "--response";
+        argv[argc++] = "true";
+    }
+    char *aid = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(args, "aid"));
+    char *data = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(args, "data"));
+    if (!aid || !data) {
+        gpshell3_report_error(out, "INVALID_ARGUMENT", "store requires aid and data");
+        return -1;
+    }
+    argv[argc++] = aid;
+    argv[argc++] = data;
+    return gpshell3_cmd_store_cli(session, argc, argv, out);
 }

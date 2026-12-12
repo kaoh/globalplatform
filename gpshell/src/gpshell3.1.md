@@ -453,7 +453,7 @@ gpshell3 --scp 4 --scp04-config 3 --kv 2 --sd "$SD_AID" \
   --enc "$NEW_ENC" --mac "$NEW_MAC" --dek "$NEW_DEK" store "$APPLET_AID" "$DATA_HEX"
 ```
 
-For MCP use `gpshell3_open_session` with `authentication.scp` set to `scp04` and optional integer `scp04Config` inside `authentication`. The result includes the configuration and security level. `gpshell3_put_auth` accepts `targetScp`, `targetAid`, `newKeySetVersion`, `configList`, and `keyConfigs`.
+For MCP use `gpshell3_open_session` with `authentication.scp` set to `scp04` and optional integer `scp04Config` inside `authentication`. The result includes the configuration and security level. `gpshell3_put_auth` accepts `targetScp`, `targetAid`, `newKeySetVersion`, `configList`, and `keyConfigs`. Use `gpshell3_store` with `aid` and `data` to personalize an application.
 
 ## put-key
 
