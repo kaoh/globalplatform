@@ -279,10 +279,122 @@ static void rejected_authentication(void **state) {
     reset();
 }
 
+static void response_integrity(void **state) {
+    (void)state;
+    for (unsigned i = 0; i < 2; ++i) {
+        const struct vector *v = &vectors[i ? 5 : 0];
+        reset();
+        GP211_SECURITY_INFO sec = {0};
+        init_update(v);
+        queue(v->external, "9000");
+        assert_false(OPGP_ERROR_CHECK(open_channel(v, v->config, &sec)));
+        struct exchange *step = queue(v->command1, i ? v->response1 : "6a88");
+        if (i) step->response[step->responseLen - 3] ^= 1;
+        BYTE cmd[] = {0x80,0xda,0,1,3,8,9,10}, reply[4] = {0};
+        DWORD replyLen = sizeof(reply);
+        OPGP_ERROR_STATUS status = OPGP_send_APDU(ctx, card, &sec, cmd, sizeof(cmd), reply, &replyLen);
+        if (i) {
+            assert_int_equal(status.errorCode, GP211_ERROR_VALIDATION_R_MAC);
+            assert_int_equal(replyLen, 0);
+            assert_true(OPGP_ERROR_CHECK(OPGP_send_APDU(ctx, card, &sec, cmd, sizeof(cmd), reply, &replyLen)));
+        } else {
+            assert_false(OPGP_ERROR_CHECK(status));
+            assert_int_equal(replyLen, 2);
+            assert_int_equal(reply[0], 0x6a);
+        }
+    }
+    reset();
+}
+
+/* Independent reference transcript, starting with the existing SCP03 AES keys.
+ * Both the key CRTs and the encrypted keys are checked on the wire. */
+static void personalization_workflow(void **state) {
+    (void)state;
+    BYTE oldKey[16], configList[] = {1,2,3}, gcmConfig = 3, sm4Config = 2, completed;
+    BYTE data[256];
+    for (size_t i = 0; i < sizeof(oldKey); i++) oldKey[i] = 0x10 + i;
+    for (size_t i = 0; i < sizeof(data); i++) data[i] = (BYTE)i;
+    for (int partial = 0; partial <= 1; partial++) {
+        GP211_SECURITY_INFO sec = {0};
+        reset();
+        queue("8050010008000102030405060700",
+            "0000000000000000000001032010111213141516173fc01fc4d8ea01219000");
+        queue("8482010010afb900ad3a736ed67a273646742f91b0",
+            "9000");
+        queue("84e6200016000008a00000015100000000000049b40b8e1065394800",
+            "9000");
+        queue("84e288000e9f71030102035ad61d9e167b0c74",
+            "9000");
+        queue("84e6200016000008a0000001510000000000000bc8d245a7c4866800", partial ? "6985" : "9000");
+        if (!partial) {
+            queue("84e2a8008f00b94bb70797020004980103b9149501008001888101108201018301028403840de5b914950100"
+            "8001888101108201028301028403f2a8dfb9149501008001888101108201038301028403f28388811310d31d"
+            "d57e62812cddabd1ccaa3c47979b811310b2e415d6f91aa972922cbf41c8819d3a811310fda8ac529f20c009"
+            "c8120f69db7da047f8dda024eaef5193",
+            "9000");
+        }
+
+        expect_value(__wrap_RAND_bytes, num, 8);
+        will_return(__wrap_RAND_bytes, host);
+        assert_false(OPGP_ERROR_CHECK(GP211_mutual_authentication(ctx, card, NULL,
+                oldKey, oldKey, oldKey, sizeof(oldKey), 1, 0, GP211_SCP03, 0x20, 1,
+                OPGP_DERIVATION_METHOD_NONE, NULL, 0, NULL, 0, NULL, &sec)));
+        OPGP_ERROR_STATUS status = GP211_store_scp04_keys(ctx, card, &sec, aid, sizeof(aid),
+                2, GP211_KEY_TYPE_AES, GP211_SCP04_DEFAULT_ACCESS, enc, mac, dek, 16,
+                configList, sizeof(configList), &gcmConfig, 1, &completed);
+        if (partial) {
+            assert_true(OPGP_ERROR_CHECK(status));
+            assert_int_equal(status.errorCode, OPGP_ISO7816_ERROR_PREFIX | 0x6985);
+            assert_int_equal(completed, GP211_SCP04_CONFIG_LIST_STORED);
+            continue;
+        }
+        assert_false(OPGP_ERROR_CHECK(status));
+        assert_int_equal(completed, GP211_SCP04_KEYS_STORED);
+        queue("805002ff158001038a10000102030405060708090a0b0c0d0e0f00",
+            "a0309104040360028b10101112131415161718191a1b1c1d1e1f8c10b79d6e91eefebdba19f22508e9aba522"
+            "9f71030102039000");
+        queue("84823300228d10b553ae92ce4e6b8435874dc0f655a764324307ba0700e7f7092724deb584d510",
+            "9000");
+        queue("84e620001e3f0e1421b73c55837069e55b5c93062414dae4f9d851982971f34f5696a100",
+            "b333cdbc89f0d845a5b25c783759f12d9000");
+        queue("84e20000ff3bf4cbde3b1d1bcd5d73440d8ee6f95492face9a59c7b7f9102d38d5b3ed6d8b61da0996db9bf4"
+            "752c001bf564291c2490aac2d4452bb941bb5ac9c652df9349ac7f1fa0fd9c015741b4bc11d64c394cddb0bb"
+            "de9dcbda6a2638b259d85535c308dcad63b3a87d41d0fb463e2ec6b4eaa4fe610a8215341d267ab37981a0c2"
+            "f99ff7edb14e73f1243c53face3dab083d893a932d2eb6b4b4d26483524a2cef6b6c9f4eb90bb8569865bd42"
+            "350537eba4927c8e672954e72278fc051e78805555ff22b180508b7eb6321e09affa57d00abe864b84f1c858"
+            "35fdb3c5945aa6bb5be220d3180dcf8a89d0a87fcaa987d851f80de25c228169d0f095e492a18955",
+            "841b2feea2ef72352f92e980b1851a9d9000");
+        queue("84e280012139dee8126a70c00270251d1c85ada0e6ff3394c031ae94ff58f2e43550cab7ac28",
+            "4d540deeb3dc3022fbdf6e52ce732ca99000");
+        queue("84e620001eb5dddc86135d25fb3d53784826a380ba425a45e416eda01d8e0c7237307d00",
+            "1a69007a07e00137b47ea24d4e8e8a359000");
+        queue("84e2a80097ca6b5a57fcd7166f2774aa1cae4f944b40bee5da48a1e841369ff46604bd0ebdb85cd8830a3a6a"
+            "3616939f0e0e050102819c517d1da8d66a94e66a4b6c3c3cbe60b1339fdf41ca12f4a3b007e0a078ff7ede53"
+            "be8a76a75fdc711ce3bd566c7c9f8f0a6d64ff40071b4b08829d144f9c44f94d5362d7fad048f1666b3c53d1"
+            "2e3328c77f40a0c30cbbc2afcf9a9668b0bb6aad274dbf0a",
+            "9dc07326d4042913680dcc04e7d426c59000");
+
+        expect_value(__wrap_RAND_bytes, num, 16);
+        will_return(__wrap_RAND_bytes, host);
+        assert_false(OPGP_ERROR_CHECK(GP211_scp04_authenticate(ctx, card, enc, mac, dek, 16,
+                2, gcmConfig, GP211_SCP04_AUTO, GP211_SCP04_AUTO, &sec)));
+        assert_false(OPGP_ERROR_CHECK(GP211_install_for_personalization(ctx, card, &sec, aid, sizeof(aid))));
+        assert_false(OPGP_ERROR_CHECK(GP211_store_data(ctx, card, &sec, STORE_DATA_ENCRYPTION_NO_INFORMATION,
+                STORE_DATA_FORMAT_NO_INFORMATION, 0, data, sizeof(data))));
+        assert_false(OPGP_ERROR_CHECK(GP211_store_scp04_keys(ctx, card, &sec, aid, sizeof(aid),
+                3, GP211_KEY_TYPE_SM4, GP211_SCP04_DEFAULT_ACCESS, enc, mac, dek, 16,
+                NULL, 0, &sm4Config, 1, &completed)));
+        assert_int_equal(completed, GP211_SCP04_KEYS_STORED);
+    }
+    assert_int_equal(consumed, queued);
+}
+
 int main(void) {
     const struct CMUnitTest tests[] = {
         cmocka_unit_test(known_answers),
-        cmocka_unit_test(rejected_authentication)
+        cmocka_unit_test(rejected_authentication),
+        cmocka_unit_test(response_integrity),
+        cmocka_unit_test(personalization_workflow)
     };
     return cmocka_run_group_tests(tests, NULL, NULL);
 }

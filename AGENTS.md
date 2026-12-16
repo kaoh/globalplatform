@@ -77,7 +77,7 @@ cmake --build out/build/dev --target test-integration
 
 Important: unsuccessful mutual-authentication attempts can lock real cards. Do not run integration tests, example scripts, or commands that authenticate against a card unless the user explicitly confirms the card, keys, and protocol.
 
-Unit-test coverage is mainly in `globalplatform/src/*Test.c`. Linux unit tests include mocked SCP tests for `scp01Test`, `scp02Test`, and `scp03Test`, plus cmocka tests such as `scp11Test`, `cryptoTest`, `statusTest`, `installDataTest`, `getDataTest`, and `storeDataTest`. In `gpshell/src/`, CMocka unit tests validate the MCP JSON-RPC server, command registry schemas, dual-format output engine, and session lifecycle (`gpshell3OutputTest`, `gpshell3RegistryTest`, `gpshell3SessionTest`, `gpshell3McpTest`).
+Unit-test coverage is mainly in `globalplatform/src/*Test.c`. Linux unit tests include mocked SCP tests for `scp01Test`, `scp02Test`, `scp03Test`, and `scp04Test`, plus cmocka tests such as `scp11Test`, `cryptoTest`, `statusTest`, `installDataTest`, `getDataTest`, and `storeDataTest`. In `gpshell/src/`, CMocka unit tests validate the MCP JSON-RPC server, command registry schemas, dual-format output engine, and session lifecycle (`gpshell3OutputTest`, `gpshell3RegistryTest`, `gpshell3SessionTest`, `gpshell3McpTest`).
 
 ## Code Conventions
 

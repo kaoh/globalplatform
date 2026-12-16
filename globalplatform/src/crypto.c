@@ -2131,6 +2131,10 @@ OPGP_ERROR_STATUS get_key_data_field(GP211_SECURITY_INFO *secInfo,
 			}
 			i+=result;
 		}
+        if (i > *keyDataFieldLength || encrypted_key_length > *keyDataFieldLength - i) {
+            OPGP_ERROR_CREATE_ERROR(status, OPGP_ERROR_INSUFFICIENT_BUFFER, OPGP_stringify_error(OPGP_ERROR_INSUFFICIENT_BUFFER));
+            goto end;
+        }
 		memcpy(keyDataField+i, encrypted_key, encrypted_key_length);
 		i+= encrypted_key_length;
 	}
@@ -2143,10 +2147,6 @@ OPGP_ERROR_STATUS get_key_data_field(GP211_SECURITY_INFO *secInfo,
 		i+=result;
 		if (i+keyDataLength > *keyDataFieldLength) {
 			OPGP_ERROR_CREATE_ERROR(status, OPGP_ERROR_INSUFFICIENT_BUFFER, OPGP_stringify_error(OPGP_ERROR_INSUFFICIENT_BUFFER));
-        if (i > *keyDataFieldLength || encrypted_key_length > *keyDataFieldLength - i) {
-            OPGP_ERROR_CREATE_ERROR(status, OPGP_ERROR_INSUFFICIENT_BUFFER, OPGP_stringify_error(OPGP_ERROR_INSUFFICIENT_BUFFER));
-            goto end;
-        }
 			goto end;
 		}
 		// not sensitive - copy directly, no key component length is needed
