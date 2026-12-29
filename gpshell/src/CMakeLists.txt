@@ -117,7 +117,7 @@ if(GPSHELL_BUILD_STATIC)
   # Ensure we include in-tree GlobalPlatform headers
   # Ensure we include in-tree GlobalPlatform headers
   target_include_directories(gpshellStatic PRIVATE ${PCSC_INCLUDE_DIRS} ${GLOBALPLATFORM_INCLUDE_DIRS} ${CMAKE_SOURCE_DIR}/globalplatform/src)
-  target_include_directories(gpshell3Static PRIVATE ${PCSC_INCLUDE_DIRS} ${GLOBALPLATFORM_INCLUDE_DIRS} ${CMAKE_SOURCE_DIR}/globalplatform/src)
+  target_include_directories(gpshell3Static PRIVATE ${OPENSSL_INCLUDE_DIR} ${PCSC_INCLUDE_DIRS} ${GLOBALPLATFORM_INCLUDE_DIRS} ${CMAKE_SOURCE_DIR}/globalplatform/src)
 
   # Prefer static libcrypto and libz explicitly (do not force static libc)
   set(_orig_suffixes ${CMAKE_FIND_LIBRARY_SUFFIXES})

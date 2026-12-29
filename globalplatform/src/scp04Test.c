@@ -27,6 +27,8 @@
  * do not wish to do so, delete this exception statement from your
  * version.
  */
+#include <stdarg.h>
+#include <stddef.h>
 #include <setjmp.h>
 #include <string.h>
 #include <cmocka.h>
