@@ -1,5 +1,6 @@
 GlobalPlatform 8.1.0 / GPShell 3.1.0
 
+* Harden CAP loading, PC/SC response handling and card-data parsing. Thanks to Cyrex / Deus Rex for the report.
 * Add SCP04 authentication, secure messaging and key provisioning, tested with simulated card responses.
 * Add GPShell3 MCP tools over stdio and JSON CLI output.
 
