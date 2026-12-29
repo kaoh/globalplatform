@@ -122,12 +122,12 @@ IF(WIN32)
     INSTALL(TARGETS gppcscconnectionplugin
       EXPORT gppcscconnectionpluginTargets
       RUNTIME DESTINATION lib${LIB_SUFFIX}
-      ARCHIVE DESTINATION lib${LIB_SUFFIX})
+      ARCHIVE DESTINATION lib${LIB_SUFFIX} COMPONENT dev)
   endif()
   if(TARGET gppcscconnectionpluginStatic)
     INSTALL(TARGETS gppcscconnectionpluginStatic
       EXPORT gppcscconnectionpluginTargets
-      ARCHIVE DESTINATION lib${LIB_SUFFIX})
+      ARCHIVE DESTINATION lib${LIB_SUFFIX} COMPONENT dev)
   endif()
 ELSE(WIN32)
   if(TARGET gppcscconnectionplugin)
@@ -138,7 +138,7 @@ ELSE(WIN32)
   if(TARGET gppcscconnectionpluginStatic)
     INSTALL(TARGETS gppcscconnectionpluginStatic
       EXPORT gppcscconnectionpluginTargets
-      ARCHIVE DESTINATION lib${LIB_SUFFIX})
+      ARCHIVE DESTINATION lib${LIB_SUFFIX} COMPONENT dev)
   endif()
 ENDIF(WIN32)
 

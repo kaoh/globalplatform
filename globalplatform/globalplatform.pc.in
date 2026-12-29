@@ -10,4 +10,4 @@ Requires: libpcsclite
 Requires.private: @GLOBALPLATFORM_PC_REQUIRES_PRIVATE@
 Libs: -L${libdir} -lglobalplatform
 Libs.private: @GLOBALPLATFORM_PC_LIBS_PRIVATE@
-Cflags: -I${includedir}
+Cflags: -I${prefix}/include -I${includedir}
