@@ -77,6 +77,10 @@ OPGP_STRING OPGP_stringify_error(DWORD errorCode) {
 	}
 	if (errorCode == OPGP_ERROR_INVALID_RESPONSE_DATA)
 		return _T("The response of the command was invalid.");
+	if (errorCode == GP211_ERROR_SCP04_ALGORITHM_UNAVAILABLE)
+		return _T("OpenSSL does not provide the cipher or CMAC required by the selected SCP04 configuration.");
+	if (errorCode == GP211_ERROR_SCP04_CONFIG_REQUIRED)
+		return _T("Multiple SCP04 configurations available. Select a configuration explicitly.");
 	if (errorCode == OPGP_ERROR_NO_SUPPORTED_SCP_FOUND)
 		return _T("No supported secure channel protocol was found.");
 	if (errorCode == GP211_ERROR_INCORRECT_CARD_CHALLENGE)

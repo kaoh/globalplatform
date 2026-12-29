@@ -50,6 +50,13 @@ extern "C"
 #include "globalplatform/error.h"
 #include "globalplatform/security.h"
 
+OPGP_NO_API OPGP_ERROR_STATUS calculate_block_cmac(const BYTE *key, DWORD keyLength,
+        const BYTE *data, DWORD length, const BYTE *chain, PBYTE mac, const char *cipher);
+OPGP_NO_API int scp04_configuration_mask(const BYTE *list, DWORD length);
+OPGP_NO_API OPGP_ERROR_STATUS scp04_wrap(GP211_SECURITY_INFO *sec, PBYTE cmd, DWORD length, PBYTE out, PDWORD capacity);
+OPGP_NO_API OPGP_ERROR_STATUS scp04_unwrap(GP211_SECURITY_INFO *sec, const BYTE *response, DWORD length, PBYTE out, PDWORD capacity);
+OPGP_NO_API OPGP_ERROR_STATUS scp04_encrypt_dek(GP211_SECURITY_INFO *sec, const BYTE *data, DWORD length, PBYTE out, PDWORD capacity);
+
 static const BYTE ICV[8] = {0}; //!< Initial chaining vector.
 static const BYTE SCP03_ICV[32] = {0}; //!< Initial chaining vector for SCP03.
 

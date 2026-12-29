@@ -1,3 +1,8 @@
+GPShell 3.1.0
+
+* Add SCP04 authentication, secure messaging and key provisioning, tested with simulated card responses.
+* Add GPShell3 MCP tools over stdio and JSON CLI output.
+
 GPShell 3.0.0
 
 * GPShell3 is the preferred command-line interface.

@@ -4,7 +4,7 @@ PROJECT(gpshell C)
 cmake_policy(VERSION 3.10)
 
 SET( ${PROJECT_NAME}_CURRENT 3 )
-SET( ${PROJECT_NAME}_REVISION 0 )
+SET( ${PROJECT_NAME}_REVISION 1 )
 SET( ${PROJECT_NAME}_AGE 0 )
 SET(VERSION "${${PROJECT_NAME}_CURRENT}.${${PROJECT_NAME}_REVISION}.${${PROJECT_NAME}_AGE}")
 
@@ -40,6 +40,11 @@ FILE(GLOB gpshell3_example_scripts "${CMAKE_CURRENT_SOURCE_DIR}/examples/gpshell
 if(gpshell3_example_scripts)
   INSTALL(PROGRAMS ${gpshell3_example_scripts} DESTINATION ${DOCUMENTATION_DIRECTORY}/examples/gpshell3)
 endif()
+
+INSTALL(PROGRAMS examples/gpshell3/smoke-test.py DESTINATION ${DOCUMENTATION_DIRECTORY}/examples/gpshell3)
+INSTALL(FILES examples/gpshell3/README.md
+  ../globalplatform/src/ecc_public_key_test.pem ../globalplatform/src/ecc_private_key_test.pem
+  DESTINATION ${DOCUMENTATION_DIRECTORY}/examples/gpshell3)
 
 # build a CPack driven installer package
 

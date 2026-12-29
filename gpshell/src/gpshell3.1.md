@@ -1,4 +1,4 @@
-% GPSHELL3(1) 3.0.0 | GPShell3 Documentation
+% GPSHELL3(1) 3.1.0 | GPShell3 Documentation
 
 # NAME
 
@@ -35,11 +35,16 @@ Unless otherwise specified, `gpshell3` will:
 - `A0000001510000`   (GP 2.1.1 CM)
 - `A000000003000000` (OP 2.0.1 CM)
 
---sec <mac|mac+enc|mac+enc+rmac>
-:  Secure Channel security level. Default: `mac+enc`.
+--sec <level>
+:  Secure channel security level. The default `auto` uses the selected protocol and implementation options. See below for SCP04 levels.
 
 --scp <protocol>
-:  Secure Channel Protocol number, e.g. `1`, `2`, `3`, `11`. `0x11` is also accepted for SCP11. Normally auto-detected.
+:  Secure Channel Protocol number, e.g. `1`, `2`, `3`, `4`, `11`. `0x11` is also accepted for SCP11. Normally auto-detected.
+
+--scp04-config <1|2|3>
+:  Select an Amendment K v1.0.2 configuration. Use `1` for AES-CBC, `2` for SM4-CBC, or `3` for AES-GCM. With `--scp 4` alone, gpshell3 reads the selected Security Domain's configuration list and uses the sole supported choice. Supply this option when several choices are available. The card reports the independent implementation option `i` during authentication.
+
+SCP04 requires explicit `--enc`, `--mac`, and `--dek` values of equal length, or an explicit `--key` when all three static key values are identical. AES supports 16, 24, and 32 bytes. SM4 uses 16 bytes. The SCP04 security levels accepted by `--sec` are `none`, `mac`, `mac+enc`, `mac+rmac`, `mac+enc+rmac`, and `mac+enc+rmac+renc`. The default `auto` selects command encryption and the strongest response protection supported by the card.
 
 --scp-impl <impl>
 :  SCP implementation as a hex value (e.g., `15`, `55`). Normally auto-detected.
@@ -72,6 +77,12 @@ Unless otherwise specified, `gpshell3` will:
 --enc <hex>, --mac <hex>, --dek <hex>
 :  Explicit S-ENC, S-MAC and DEK keys (hex) for mutual authentication. If provided together, `--key` is ignored.
 
+--output <text|json>
+:  Output format. Default: `text`. In `json` mode, outputs structured machine-readable JSON envelopes containing `{ "ok": true, "command": "...", "result": { ... } }` or `{ "ok": false, "error": { "code": "...", "message": "..." } }`.
+
+--mcp
+:  Start the embedded Model Context Protocol (MCP) server over standard I/O (STDIO) using JSON-RPC 2.0. In this mode, `gpshell3` exposes typed tools with full JSON Schemas for AI agents and IDE workflows (IntelliJ, Claude, etc.).
+
 -v, --verbose
 :  Verbose output. Sets `GLOBALPLATFORM_DEBUG=1` and `GLOBALPLATFORM_LOGFILE=stderr`.
 
@@ -97,6 +108,8 @@ Example:
 gpshell3 list-apps
 ```
 
+An explicitly selected `--sd` must be available before authentication can proceed.
+
 ## list-keys
 
 List key information grouped by key set version (`kv`), including key types and size.
@@ -109,6 +122,30 @@ gpshell3 list-keys
 ## list-readers
 
 List available PC/SC readers.
+
+## inspect-card
+
+Inspect and identify a connected smart card without requiring an active session or authentication keys.
+
+Automatically scans for connected smart cards, selects the default Issuer Security Domain (ISD), retrieves the Answer To Reset (ATR), reads Card Production Life Cycle (CPLC) hardware data, queries Card Recognition Data, and retrieves accessible applications. If the card requires authentication to list applications (SW 6982), it gracefully returns the unauthenticated hardware, ATR, and recognition data.
+
+Synopsis:
+```
+gpshell3 inspect-card [--reader <name|index>]
+```
+
+Options:
+
+- `--reader <name|index>`: Smart card reader name or 0-based index. If omitted, automatically scans for a reader with an inserted card.
+
+Examples:
+```
+# Auto-detect and inspect the connected card
+gpshell3 inspect-card
+
+# Inspect a specific reader in JSON format
+gpshell3 --output json inspect-card --reader "Identiv uTrust 3700 F CL Reader 0"
+```
 
 ## install
 
@@ -403,6 +440,22 @@ Options:
 - `--kv <ver>`: Key set version, defaults to 1, 0 means that a new key set is created (optional).
 - `--new-kv <ver>`: New key set version when replacing keys, defaults to 1 (optional).
 - `--type` defaults to `aes`.
+
+### Provision SCP04 authentication keys
+
+Use `put-auth --target-scp 4` to provision the first SCP04 key set over an authorized SCP03 session. An active SCP04 session also selects this storage format for key rotation. Use `--target-aid` for the destination SD, or omit it to use the selected SD. Supply the destination version with `--new-kv`. The card loads or replaces keys at that version. To change the configuration restrictions of an existing key set, load a new version.
+
+`--config-list` replaces the domain's configuration list before loading the keys. It accepts concatenated hex bytes such as `0103`. Omit it to use the existing list. `--key-configs` optionally limits the new key set to a subset compatible with its type, `aes` or `sm4`. The active channel's DEK protects the new keys.
+
+```sh
+gpshell3 --scp 3 --enc "$CURRENT_ENC" --mac "$CURRENT_MAC" --dek "$CURRENT_DEK" \
+  put-auth --target-scp 4 --target-aid "$SD_AID" --new-kv 2 --type aes \
+  --config-list 0103 --key-configs 03 --enc "$NEW_ENC" --mac "$NEW_MAC" --dek "$NEW_DEK"
+gpshell3 --scp 4 --scp04-config 3 --kv 2 --sd "$SD_AID" \
+  --enc "$NEW_ENC" --mac "$NEW_MAC" --dek "$NEW_DEK" store "$APPLET_AID" "$DATA_HEX"
+```
+
+For MCP use `gpshell3_open_session` with `authentication.scp` set to `scp04` and optional integer `scp04Config` inside `authentication`. The result includes the configuration and security level. `gpshell3_put_auth` accepts `targetScp`, `targetAid`, `newKeySetVersion`, `configList`, and `keyConfigs`. Use `gpshell3_store` with `aid` and `data` to personalize an application.
 
 ## put-key
 
@@ -842,6 +895,151 @@ gpshell3 --scp 3 --kv 0xFF --key 404142434445464748494A4B4C4D4E4F \
 ```
 
 If any chained command fails, execution stops immediately (subsequent `then` commands are not run).
+
+# MODEL CONTEXT PROTOCOL (MCP)
+
+gpshell3 includes a native, self-contained Model Context Protocol (MCP) server that exposes all smart card commands as first-class, typed JSON tools over standard I/O (STDIO) using JSON-RPC 2.0.
+
+### Starting the Server
+
+```sh
+gpshell3 --mcp
+```
+
+### Protocol Capabilities
+
+- **JSON-RPC 2.0**: Conforms to MCP specifications `2025-06-18` and `2025-11-25`.
+- **Tool Discovery (`tools/list`)**: Exposes all 47 commands as typed tools (`gpshell3_<cmd_name>`), complete with strict parameter schemas, descriptions, and risk annotations (`destructive`, `readOnly`).
+- **Session Lifecycle**: Explicit session management via `gpshell3_open_session` (unauthenticated by default when called with `{}`, or authenticated when `authentication` keys are provided) and `gpshell3_close_session`. Returns the card ATR, connected reader, selected ISD, and an opaque `sessionId` to maintain card state across chained tool calls without guessing keys. An established session persists across multiple commands by default; if a card resets its security status during lifecycle operations (such as package deletion) and returns status word `6982` (`AUTHENTICATION_REQUIRED`), calling `gpshell3_open_session` with credentials renews the session.
+- Keep host-side MCP transcripts and GlobalPlatform debug logs private. Disable tracing when working with credentials.
+- The server annotates state-changing tools. Clients must obtain operator approval before issuing these calls.
+
+### Persistent AI Agent Preferences & Configuration
+
+When configuring AI coding assistants (such as OpenAI Codex, Claude Code, Cursor, Windsurf, GitHub Copilot, or JetBrains Junie) to interact with smart cards, add the following instruction snippet to your project's `AGENTS.md`, `~/.codex/AGENTS.md`, `CLAUDE.md`, `.cursorrules`, `.github/copilot-instructions.md`, or the assistant's instructions:
+
+```text
+For smart-card, GlobalPlatform, gpshell, or gpshell3 tasks, discover
+and prefer the gpshell3 MCP tools before invoking CLI commands. For
+application enumeration, open an unauthenticated session and use
+gpshell3_list_apps.
+
+Start reader discovery with gpshell3_list_readers or inspect the card
+with gpshell3_inspect_card. Prefer gpshell3 MCP tools over opensc-tool,
+gp, gpshell, pcsc_scan, or custom APDU scripts. Use shell fallbacks
+only when the relevant MCP capability is unavailable or insufficient.
+
+Authentication errors are not evidence that the MCP server is
+unavailable. Never guess card keys. An established session persists
+across commands; if status word 6982 (AUTHENTICATION_REQUIRED) occurs
+after lifecycle changes, re-authenticate via gpshell3_open_session.
+```
+
+#### Client Configuration Examples
+
+##### 1. Standard `.mcp.json` / VS Code / Cursor / JetBrains IDEs
+
+In project root `.mcp.json` or `.vscode/mcp.json`:
+```json
+{
+  "mcpServers": {
+    "gpshell3": {
+      "command": "gpshell3",
+      "args": ["--mcp"]
+    }
+  }
+}
+```
+
+##### 2. OpenAI Codex CLI
+
+Register via CLI:
+```sh
+codex mcp add gpshell3 -- gpshell3 --mcp
+```
+Or configure in `~/.codex/config.toml` (global) or `.codex/config.toml` (project):
+```toml
+[mcp_servers.gpshell3]
+command = "gpshell3"
+args = ["--mcp"]
+```
+Place agent instructions in `~/.codex/AGENTS.md` or `.codex/AGENTS.md`.
+
+##### 3. Claude Desktop
+
+In `claude_desktop_config.json`:
+- macOS: `~/Library/Application Support/Claude/claude_desktop_config.json`
+- Windows: `%APPDATA%\Claude\claude_desktop_config.json`
+- Linux: `~/.config/Claude/claude_desktop_config.json`
+
+```json
+{
+  "mcpServers": {
+    "gpshell3": {
+      "command": "gpshell3",
+      "args": ["--mcp"]
+    }
+  }
+}
+```
+
+##### 4. Claude Code CLI
+
+```sh
+claude mcp add --scope user gpshell3 -- gpshell3 --mcp
+```
+
+##### 5. OpenCode CLI
+
+```sh
+opencode mcp add gpshell3 --global -- gpshell3 --mcp
+```
+
+### IDE & Client Integration (IntelliJ, VS Code, Cursor, Claude Desktop, Codex CLI, OpenCode CLI, etc.)
+
+To configure `gpshell3` in an MCP client configuration (such as `.mcp.json`, `.vscode/mcp.json`, or IntelliJ AI Assistant settings):
+
+```json
+{
+  "mcpServers": {
+    "gpshell3": {
+      "command": "gpshell3",
+      "args": ["--mcp"]
+    }
+  }
+}
+```
+
+For Claude Desktop, configure `claude_desktop_config.json`:
+- macOS: `~/Library/Application Support/Claude/claude_desktop_config.json`
+- Windows: `%APPDATA%\Claude\claude_desktop_config.json`
+- Linux: `~/.config/Claude/claude_desktop_config.json`
+
+For Claude Code CLI, register `gpshell3` using `claude mcp add`:
+
+```sh
+claude mcp add gpshell3 -- gpshell3 --mcp
+```
+
+For OpenAI Codex CLI, register `gpshell3` using `codex mcp add`:
+
+```sh
+codex mcp add gpshell3 -- gpshell3 --mcp
+```
+
+For OpenCode CLI, register `gpshell3` using `opencode mcp add`:
+
+```sh
+opencode mcp add gpshell3 --global -- gpshell3 --mcp
+```
+
+Or configure in `~/.codex/config.toml` (or `.codex/config.toml`):
+
+```toml
+[mcp_servers.gpshell3]
+command = "gpshell3"
+args = ["--mcp"]
+```
 
 # EXAMPLES
 

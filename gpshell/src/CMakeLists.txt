@@ -7,7 +7,7 @@ INCLUDE(FindGlobalPlatform)
 find_package(OpenSSL REQUIRED)
 find_package(ZLIB REQUIRED)
 SET(SOURCES gpshell.c)
-SET(SOURCES3 gpshell3.c)
+SET(SOURCES3 gpshell3.c cJSON.c gpshell3_output.c gpshell3_session.c gpshell3_commands.c gpshell3_registry.c gpshell3_mcp.c)
 
 INCLUDE(CheckCCompilerFlag)
 INCLUDE(CMakePushCheckState)
@@ -78,7 +78,7 @@ if(NOT STATIC)
 
   # New simplified CLI
   ADD_EXECUTABLE(gpshell3 ${SOURCES3})
-  TARGET_LINK_LIBRARIES(gpshell3 ${GLOBALPLATFORM_LIBRARIES} ${PCSC_LIBRARIES})
+  TARGET_LINK_LIBRARIES(gpshell3 ${GLOBALPLATFORM_LIBRARIES} ${PCSC_LIBRARIES} OpenSSL::Crypto)
 
   # Allow in-tree execution to find the PC/SC plugin without installing it
   if(UNIX)
@@ -117,7 +117,7 @@ if(GPSHELL_BUILD_STATIC)
   # Ensure we include in-tree GlobalPlatform headers
   # Ensure we include in-tree GlobalPlatform headers
   target_include_directories(gpshellStatic PRIVATE ${PCSC_INCLUDE_DIRS} ${GLOBALPLATFORM_INCLUDE_DIRS} ${CMAKE_SOURCE_DIR}/globalplatform/src)
-  target_include_directories(gpshell3Static PRIVATE ${PCSC_INCLUDE_DIRS} ${GLOBALPLATFORM_INCLUDE_DIRS} ${CMAKE_SOURCE_DIR}/globalplatform/src)
+  target_include_directories(gpshell3Static PRIVATE ${OPENSSL_INCLUDE_DIR} ${PCSC_INCLUDE_DIRS} ${GLOBALPLATFORM_INCLUDE_DIRS} ${CMAKE_SOURCE_DIR}/globalplatform/src)
 
   # Prefer static libcrypto and libz explicitly (do not force static libc)
   set(_orig_suffixes ${CMAKE_FIND_LIBRARY_SUFFIXES})
@@ -130,6 +130,19 @@ if(GPSHELL_BUILD_STATIC)
   # Use the static variants of libcrypto and libz if found; otherwise fall back to the ones from find_package
   if(CRYPTO_STATIC)
     set(_CRYPTO_LIB ${CRYPTO_STATIC})
+    if(UNIX AND PKG_CONFIG_FOUND)
+      pkg_check_modules(GPSHELL_CRYPTO QUIET libcrypto)
+      if(GPSHELL_CRYPTO_FOUND AND EXISTS "${GPSHELL_CRYPTO_LIBDIR}/libcrypto.a")
+        get_filename_component(_pc_crypto "${GPSHELL_CRYPTO_LIBDIR}/libcrypto.a" REALPATH)
+        get_filename_component(_linked_crypto "${CRYPTO_STATIC}" REALPATH)
+        if(_pc_crypto STREQUAL _linked_crypto)
+          # A static OpenSSL provider can depend on extra system libraries.
+          set(_crypto_deps ${GPSHELL_CRYPTO_STATIC_LDFLAGS})
+          list(REMOVE_ITEM _crypto_deps "-lcrypto" "-lz")
+          list(APPEND _CRYPTO_LIB ${_crypto_deps})
+        endif()
+      endif()
+    endif()
   else()
     set(_CRYPTO_LIB ${OPENSSL_LIBRARIES})
   endif()
@@ -296,4 +309,27 @@ set_directory_properties(PROPERTIES ADDITIONAL_MAKE_CLEAN_FILES "${make_clean_fi
 IF(UNIX)
   INSTALL(FILES ${CMAKE_CURRENT_BINARY_DIR}/gpshell.1 DESTINATION ${MANPAGE_DIRECTORY}/man1)
   INSTALL(FILES ${CMAKE_CURRENT_BINARY_DIR}/gpshell3.1 DESTINATION ${MANPAGE_DIRECTORY}/man1)
+ENDIF()
+
+IF(TESTING)
+  INCLUDE(FindCMocka)
+  IF(CMOCKA_FOUND)
+    INCLUDE(AddCMockaTest)
+    add_cmocka_test(gpshell3OutputTest
+      SOURCES gpshell3OutputTest.c cJSON.c gpshell3_output.c
+      COMPILE_OPTIONS -I${PCSC_INCLUDE_DIRS} "-fno-lto"
+      LINK_LIBRARIES ${GLOBALPLATFORM_LIBRARIES} ${PCSC_LIBRARIES} OpenSSL::Crypto)
+    add_cmocka_test(gpshell3RegistryTest
+      SOURCES gpshell3RegistryTest.c cJSON.c gpshell3_output.c gpshell3_session.c gpshell3_commands.c gpshell3_registry.c
+      COMPILE_OPTIONS -I${PCSC_INCLUDE_DIRS} "-fno-lto"
+      LINK_LIBRARIES ${GLOBALPLATFORM_LIBRARIES} ${PCSC_LIBRARIES} OpenSSL::Crypto)
+    add_cmocka_test(gpshell3SessionTest
+      SOURCES gpshell3SessionTest.c cJSON.c gpshell3_output.c gpshell3_session.c gpshell3_commands.c gpshell3_registry.c
+      COMPILE_OPTIONS -I${PCSC_INCLUDE_DIRS} "-fno-lto"
+      LINK_LIBRARIES ${GLOBALPLATFORM_LIBRARIES} ${PCSC_LIBRARIES} OpenSSL::Crypto)
+    add_cmocka_test(gpshell3McpTest
+      SOURCES gpshell3McpTest.c cJSON.c gpshell3_output.c gpshell3_session.c gpshell3_commands.c gpshell3_registry.c gpshell3_mcp.c
+      COMPILE_OPTIONS -I${PCSC_INCLUDE_DIRS} "-fno-lto"
+      LINK_LIBRARIES ${GLOBALPLATFORM_LIBRARIES} ${PCSC_LIBRARIES} OpenSSL::Crypto)
+  ENDIF()
 ENDIF()

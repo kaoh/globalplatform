@@ -19,6 +19,7 @@
  <tr style="height: 56px;">
   <td id="projectalign" style="padding-left: 0.5em;">
    <div id="projectname">globalplatform
+   &#160;<span id="projectnumber">8.1.0</span>
    </div>
   </td>
  </tr>
@@ -38,7 +39,7 @@ $(function() {
 <div id="main-nav"></div>
 <div id="nav-path" class="navpath">
   <ul>
-<li class="navelem"><a class="el" href="dir_a9ec1ef424966475f993eb98877e3088.html">projects</a></li><li class="navelem"><a class="el" href="dir_d2855c70ce395bda03f135615cc88b22.html">globalplatform</a></li><li class="navelem"><a class="el" href="dir_9496c7299f14604a38c1a3524a5ff8d1.html">globalplatform</a></li><li class="navelem"><a class="el" href="dir_fd0b57fd3ed57527b85ebfae9eebb31f.html">src</a></li><li class="navelem"><a class="el" href="dir_9e72b5f49bc74c50ec4f3407aeef3feb.html">globalplatform</a></li>  </ul>
+<li class="navelem"><a class="el" href="dir_fe6a1b5294c7477e6b46095eb57b1fbe.html">globalplatform</a></li><li class="navelem"><a class="el" href="dir_fc5310cad3ffb66e8b8fceba978fb053.html">src</a></li><li class="navelem"><a class="el" href="dir_d1aff24122064b5bb3bf1b65081f1573.html">globalplatform</a></li>  </ul>
 </div>
 </div><!-- top -->
 <div class="header">
@@ -65,14 +66,14 @@ Include dependency graph for globalplatform.h:</div>
 <div class="dyncontent">
 <div class="center"><img src="globalplatform_8h__incl.png" border="0" usemap="#aglobalplatform_8h" alt=""/></div>
 <map name="aglobalplatform_8h" id="aglobalplatform_8h">
-<area shape="rect" title=" " alt="" coords="411,5,542,32"/>
+<area shape="rect" title=" " alt="" coords="413,5,543,32"/>
 <area shape="rect" title=" " alt="" coords="25,155,91,181"/>
 <area shape="rect" href="types_8h.html" title=" " alt="" coords="185,229,256,256"/>
 <area shape="rect" href="unicode_8h.html" title=" " alt="" coords="598,229,683,256"/>
-<area shape="rect" href="error_8h.html" title=" " alt="" coords="644,155,709,181"/>
-<area shape="rect" href="errorcodes_8h.html" title=" " alt="" coords="785,80,888,107"/>
+<area shape="rect" href="error_8h.html" title=" " alt="" coords="643,155,707,181"/>
+<area shape="rect" href="errorcodes_8h.html" title=" " alt="" coords="783,80,885,107"/>
 <area shape="rect" href="library_8h.html" title=" " alt="" coords="443,155,518,181"/>
-<area shape="rect" href="connection_8h.html" title=" " alt="" coords="303,80,408,107"/>
+<area shape="rect" href="connection_8h.html" title=" " alt="" coords="304,80,409,107"/>
 <area shape="rect" href="security_8h.html" title=" " alt="" coords="116,155,200,181"/>
 <area shape="rect" href="stringify_8h.html" title=" " alt="" coords="515,80,601,107"/>
 <area shape="rect" href="wintypes_8h.html" title="This keeps a list of Windows(R) types." alt="" coords="225,304,318,331"/>
@@ -836,6 +837,16 @@ Macros</h2></td></tr>
 #define&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="globalplatform_8h.html#a8e3b479e6ec59c6552ac41cce6a51668">GP211_SD_ACCEPT_ALL_AM</a>&#160;&#160;&#160;0xF0</td></tr>
 <tr class="memdesc:a8e3b479e6ec59c6552ac41cce6a51668"><td class="mdescLeft">&#160;</td><td class="mdescRight">Accept policy: from every SD with AM privilege (RFU bits set to 0). <br /></td></tr>
 <tr class="separator:a8e3b479e6ec59c6552ac41cce6a51668"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:add0c6f89686e5b597a3ac6afe93b5289"><td class="memItemLeft" align="right" valign="top"><a id="add0c6f89686e5b597a3ac6afe93b5289"></a>
+#define&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="globalplatform_8h.html#add0c6f89686e5b597a3ac6afe93b5289">GP211_SCP04_DEFAULT_ACCESS</a>&#160;&#160;&#160;0xFF</td></tr>
+<tr class="memdesc:add0c6f89686e5b597a3ac6afe93b5289"><td class="mdescLeft">&#160;</td><td class="mdescRight">Omit optional access condition in the key CRT. <br /></td></tr>
+<tr class="separator:add0c6f89686e5b597a3ac6afe93b5289"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:af61035744eb50a077743dd9785c9f545"><td class="memItemLeft" align="right" valign="top"><a id="af61035744eb50a077743dd9785c9f545"></a>
+#define&#160;</td><td class="memItemRight" valign="bottom"><b>GP211_SCP04_CONFIG_LIST_STORED</b>&#160;&#160;&#160;1</td></tr>
+<tr class="separator:af61035744eb50a077743dd9785c9f545"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:ae6308d9ccbd0e9640cb34b1b31b81306"><td class="memItemLeft" align="right" valign="top"><a id="ae6308d9ccbd0e9640cb34b1b31b81306"></a>
+#define&#160;</td><td class="memItemRight" valign="bottom"><b>GP211_SCP04_KEYS_STORED</b>&#160;&#160;&#160;2</td></tr>
+<tr class="separator:ae6308d9ccbd0e9640cb34b1b31b81306"><td class="memSeparator" colspan="2">&#160;</td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 class="groupheader"><a name="enum-members"></a>
 Enumerations</h2></td></tr>
@@ -909,6 +920,10 @@ Functions</h2></td></tr>
 <tr class="memitem:a067380f45227704c6dac1ffe332d078b"><td class="memItemLeft" align="right" valign="top">OPGP_API <a class="el" href="structOPGP__ERROR__STATUS.html">OPGP_ERROR_STATUS</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="globalplatform_8h.html#a067380f45227704c6dac1ffe332d078b">GP211_mutual_authentication</a> (<a class="el" href="structOPGP__CARD__CONTEXT.html">OPGP_CARD_CONTEXT</a> cardContext, <a class="el" href="structOPGP__CARD__INFO.html">OPGP_CARD_INFO</a> cardInfo, <a class="el" href="types_8h.html#a4bd6347187b497cd4ef537426e8b6329">PBYTE</a> baseKeyOrStaticOcePrivateKey, <a class="el" href="types_8h.html#a4bd6347187b497cd4ef537426e8b6329">PBYTE</a> S_ENC, <a class="el" href="types_8h.html#a4bd6347187b497cd4ef537426e8b6329">PBYTE</a> S_MAC, <a class="el" href="types_8h.html#a4bd6347187b497cd4ef537426e8b6329">PBYTE</a> DEK, <a class="el" href="types_8h.html#ad342ac907eb044443153a22f964bf0af">DWORD</a> keyLength, <a class="el" href="types_8h.html#a4ae1dab0fb4b072a66584546209e7d58">BYTE</a> keySetVersion, <a class="el" href="types_8h.html#a4ae1dab0fb4b072a66584546209e7d58">BYTE</a> keyIndex, <a class="el" href="types_8h.html#a4ae1dab0fb4b072a66584546209e7d58">BYTE</a> secureChannelProtocol, <a class="el" href="types_8h.html#a4ae1dab0fb4b072a66584546209e7d58">BYTE</a> secureChannelProtocolImpl, <a class="el" href="types_8h.html#a4ae1dab0fb4b072a66584546209e7d58">BYTE</a> securityLevel, <a class="el" href="types_8h.html#a4ae1dab0fb4b072a66584546209e7d58">BYTE</a> derivationMethod, <a class="el" href="types_8h.html#a4bd6347187b497cd4ef537426e8b6329">PBYTE</a> certOceEcka, <a class="el" href="types_8h.html#ad342ac907eb044443153a22f964bf0af">DWORD</a> certOceEckaLength, <a class="el" href="types_8h.html#a4bd6347187b497cd4ef537426e8b6329">PBYTE</a> sdPublicKeyOverride, <a class="el" href="types_8h.html#ad342ac907eb044443153a22f964bf0af">DWORD</a> sdPublicKeyOverrideLength, <a class="el" href="types_8h.html#a88d56175458160f0a49ab97a45681f1f">OPGP_STRING</a> sdPublicKeyFileName, <a class="el" href="structGP211__SECURITY__INFO.html">GP211_SECURITY_INFO</a> *secInfo)</td></tr>
 <tr class="memdesc:a067380f45227704c6dac1ffe332d078b"><td class="mdescLeft">&#160;</td><td class="mdescRight">GlobalPlatform2.1.1: Mutual authentication.  <a href="globalplatform_8h.html#a067380f45227704c6dac1ffe332d078b">More...</a><br /></td></tr>
 <tr class="separator:a067380f45227704c6dac1ffe332d078b"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a2df91c55a03616618cbfefe0692a5b25"><td class="memItemLeft" align="right" valign="top">OPGP_API <a class="el" href="structOPGP__ERROR__STATUS.html">OPGP_ERROR_STATUS</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="globalplatform_8h.html#a2df91c55a03616618cbfefe0692a5b25">GP211_store_scp04_keys</a> (<a class="el" href="structOPGP__CARD__CONTEXT.html">OPGP_CARD_CONTEXT</a> ctx, <a class="el" href="structOPGP__CARD__INFO.html">OPGP_CARD_INFO</a> card, <a class="el" href="structGP211__SECURITY__INFO.html">GP211_SECURITY_INFO</a> *sec, <a class="el" href="types_8h.html#a4bd6347187b497cd4ef537426e8b6329">PBYTE</a> aid, <a class="el" href="types_8h.html#ad342ac907eb044443153a22f964bf0af">DWORD</a> aidLen, <a class="el" href="types_8h.html#a4ae1dab0fb4b072a66584546209e7d58">BYTE</a> kvn, <a class="el" href="types_8h.html#a4ae1dab0fb4b072a66584546209e7d58">BYTE</a> type, <a class="el" href="types_8h.html#a4ae1dab0fb4b072a66584546209e7d58">BYTE</a> access, const <a class="el" href="types_8h.html#a4ae1dab0fb4b072a66584546209e7d58">BYTE</a> *enc, const <a class="el" href="types_8h.html#a4ae1dab0fb4b072a66584546209e7d58">BYTE</a> *mac, const <a class="el" href="types_8h.html#a4ae1dab0fb4b072a66584546209e7d58">BYTE</a> *dek, <a class="el" href="types_8h.html#ad342ac907eb044443153a22f964bf0af">DWORD</a> length, const <a class="el" href="types_8h.html#a4ae1dab0fb4b072a66584546209e7d58">BYTE</a> *configs, <a class="el" href="types_8h.html#a4ae1dab0fb4b072a66584546209e7d58">BYTE</a> configLen, const <a class="el" href="types_8h.html#a4ae1dab0fb4b072a66584546209e7d58">BYTE</a> *restrictions, <a class="el" href="types_8h.html#a4ae1dab0fb4b072a66584546209e7d58">BYTE</a> restrictionLen, <a class="el" href="types_8h.html#a4ae1dab0fb4b072a66584546209e7d58">BYTE</a> *completed)</td></tr>
+<tr class="separator:a2df91c55a03616618cbfefe0692a5b25"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a1ba8784ed812cb7feb48d0ebcd9e8ecc"><td class="memItemLeft" align="right" valign="top">OPGP_API <a class="el" href="structOPGP__ERROR__STATUS.html">OPGP_ERROR_STATUS</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="globalplatform_8h.html#a1ba8784ed812cb7feb48d0ebcd9e8ecc">GP211_scp04_authenticate</a> (<a class="el" href="structOPGP__CARD__CONTEXT.html">OPGP_CARD_CONTEXT</a> ctx, <a class="el" href="structOPGP__CARD__INFO.html">OPGP_CARD_INFO</a> card, const <a class="el" href="types_8h.html#a4ae1dab0fb4b072a66584546209e7d58">BYTE</a> *enc, const <a class="el" href="types_8h.html#a4ae1dab0fb4b072a66584546209e7d58">BYTE</a> *mac, const <a class="el" href="types_8h.html#a4ae1dab0fb4b072a66584546209e7d58">BYTE</a> *dek, <a class="el" href="types_8h.html#ad342ac907eb044443153a22f964bf0af">DWORD</a> keyLength, <a class="el" href="types_8h.html#a4ae1dab0fb4b072a66584546209e7d58">BYTE</a> kvn, <a class="el" href="types_8h.html#a4ae1dab0fb4b072a66584546209e7d58">BYTE</a> config, <a class="el" href="types_8h.html#a4ae1dab0fb4b072a66584546209e7d58">BYTE</a> impl, <a class="el" href="types_8h.html#a4ae1dab0fb4b072a66584546209e7d58">BYTE</a> securityLevel, <a class="el" href="structGP211__SECURITY__INFO.html">GP211_SECURITY_INFO</a> *secInfo)</td></tr>
+<tr class="separator:a1ba8784ed812cb7feb48d0ebcd9e8ecc"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a141482b86b11b65daeb3cc7019e7ff3b"><td class="memItemLeft" align="right" valign="top">OPGP_API <a class="el" href="structOPGP__ERROR__STATUS.html">OPGP_ERROR_STATUS</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="globalplatform_8h.html#a141482b86b11b65daeb3cc7019e7ff3b">GP211_init_implicit_secure_channel</a> (<a class="el" href="types_8h.html#a4bd6347187b497cd4ef537426e8b6329">PBYTE</a> AID, <a class="el" href="types_8h.html#ad342ac907eb044443153a22f964bf0af">DWORD</a> AIDLength, <a class="el" href="types_8h.html#a4ae1dab0fb4b072a66584546209e7d58">BYTE</a> baseKey[16], <a class="el" href="types_8h.html#a4ae1dab0fb4b072a66584546209e7d58">BYTE</a> S_ENC[16], <a class="el" href="types_8h.html#a4ae1dab0fb4b072a66584546209e7d58">BYTE</a> S_MAC[16], <a class="el" href="types_8h.html#a4ae1dab0fb4b072a66584546209e7d58">BYTE</a> DEK[16], <a class="el" href="types_8h.html#a4ae1dab0fb4b072a66584546209e7d58">BYTE</a> secureChannelProtocolImpl, <a class="el" href="types_8h.html#a4ae1dab0fb4b072a66584546209e7d58">BYTE</a> sequenceCounter[2], <a class="el" href="structGP211__SECURITY__INFO.html">GP211_SECURITY_INFO</a> *secInfo)</td></tr>
 <tr class="memdesc:a141482b86b11b65daeb3cc7019e7ff3b"><td class="mdescLeft">&#160;</td><td class="mdescRight">GlobalPlatform2.1.1: Inits a Secure Channel implicitly.  <a href="globalplatform_8h.html#a141482b86b11b65daeb3cc7019e7ff3b">More...</a><br /></td></tr>
 <tr class="separator:a141482b86b11b65daeb3cc7019e7ff3b"><td class="memSeparator" colspan="2">&#160;</td></tr>
@@ -5694,7 +5709,7 @@ GP211_SCP03_SECURITY_LEVEL_R_ENC_R_MAC - Each APDU response contains a R-MAC and
     <tr><td class="paramname">keyLength</td><td>[in] Symmetric key length. 16, 24 or 32 bytes. </td></tr>
     <tr><td class="paramname">keySetVersion</td><td>[in] The key set version on the card to use for mutual authentication. </td></tr>
     <tr><td class="paramname">keyIndex</td><td>[in] The key index in the key set version on the card to use for mutual authentication. </td></tr>
-    <tr><td class="paramname">secureChannelProtocol</td><td>[in] The Secure Channel Protocol. Use GP211_SCP11 explicitly for SCP11a. Passing 0 only auto-detects SCP01/SCP02/SCP03 via INITIALIZE UPDATE; callers may use <a class="el" href="globalplatform_8h.html#af3dddab69597ddeecd1f252e52424c2e" title="GlobalPlatform2.1.1: This returns the Secure Channel Protocol and the Secure Channel Protocol impleme...">GP211_get_secure_channel_protocol_details()</a> before authentication for card-recognition based discovery. </td></tr>
+    <tr><td class="paramname">secureChannelProtocol</td><td>[in] The Secure Channel Protocol. Use GP211_SCP04 to discover a single configuration, <a class="el" href="globalplatform_8h.html#a1ba8784ed812cb7feb48d0ebcd9e8ecc">GP211_scp04_authenticate()</a> for an explicit configuration, or GP211_SCP11 for SCP11a. Passing 0 only auto-detects SCP01/SCP02/SCP03 via INITIALIZE UPDATE; callers may use <a class="el" href="globalplatform_8h.html#af3dddab69597ddeecd1f252e52424c2e" title="GlobalPlatform2.1.1: This returns the Secure Channel Protocol and the Secure Channel Protocol impleme...">GP211_get_secure_channel_protocol_details()</a> before authentication for card-recognition based discovery. </td></tr>
     <tr><td class="paramname">secureChannelProtocolImpl</td><td>[in] The Secure Channel Protocol implementation. For SCP11a this is the SCP parameter byte; the SCP11a variant bits are applied by this function. </td></tr>
     <tr><td class="paramname">securityLevel</td><td>[in] The requested security level. See GP211_SCP01_SECURITY_LEVEL_C_DEC_C_MAC and others. </td></tr>
     <tr><td class="paramname">derivationMethod</td><td>[in] The derivation method to use. See OPGP_DERIVATION_METHOD_VISA2. </td></tr>
@@ -7106,6 +7121,89 @@ GP211_SCP03_SECURITY_LEVEL_R_ENC_R_MAC - Each APDU response contains a R-MAC and
 
 </div>
 </div>
+<a id="a1ba8784ed812cb7feb48d0ebcd9e8ecc"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a1ba8784ed812cb7feb48d0ebcd9e8ecc">&#9670;&nbsp;</a></span>GP211_scp04_authenticate()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">OPGP_API <a class="el" href="structOPGP__ERROR__STATUS.html">OPGP_ERROR_STATUS</a> GP211_scp04_authenticate </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="structOPGP__CARD__CONTEXT.html">OPGP_CARD_CONTEXT</a>&#160;</td>
+          <td class="paramname"><em>ctx</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="structOPGP__CARD__INFO.html">OPGP_CARD_INFO</a>&#160;</td>
+          <td class="paramname"><em>card</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const <a class="el" href="types_8h.html#a4ae1dab0fb4b072a66584546209e7d58">BYTE</a> *&#160;</td>
+          <td class="paramname"><em>enc</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const <a class="el" href="types_8h.html#a4ae1dab0fb4b072a66584546209e7d58">BYTE</a> *&#160;</td>
+          <td class="paramname"><em>mac</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const <a class="el" href="types_8h.html#a4ae1dab0fb4b072a66584546209e7d58">BYTE</a> *&#160;</td>
+          <td class="paramname"><em>dek</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="types_8h.html#ad342ac907eb044443153a22f964bf0af">DWORD</a>&#160;</td>
+          <td class="paramname"><em>keyLength</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="types_8h.html#a4ae1dab0fb4b072a66584546209e7d58">BYTE</a>&#160;</td>
+          <td class="paramname"><em>kvn</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="types_8h.html#a4ae1dab0fb4b072a66584546209e7d58">BYTE</a>&#160;</td>
+          <td class="paramname"><em>config</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="types_8h.html#a4ae1dab0fb4b072a66584546209e7d58">BYTE</a>&#160;</td>
+          <td class="paramname"><em>impl</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="types_8h.html#a4ae1dab0fb4b072a66584546209e7d58">BYTE</a>&#160;</td>
+          <td class="paramname"><em>securityLevel</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="structGP211__SECURITY__INFO.html">GP211_SECURITY_INFO</a> *&#160;</td>
+          <td class="paramname"><em>secInfo</em>&#160;</td>
+        </tr>
+        <tr>
+          <td></td>
+          <td>)</td>
+          <td></td><td></td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+<p>Establish an Amendment K v1.0.2 session with explicit static keys. config=0 discovers the sole supported configuration. Pass GP211_SCP04_AUTO for impl or securityLevel to use the card's options. For predictable challenges initialize secInfo-&gt;invokingAid and invokingAidLength to the selected SD AID. </p>
+
+</div>
+</div>
 <a id="ac8cdd96cb7a4e0da1a412f9a170062e2"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#ac8cdd96cb7a4e0da1a412f9a170062e2">&#9670;&nbsp;</a></span>GP211_send_APDU()</h2>
 
@@ -7562,6 +7660,125 @@ GP211_SCP03_SECURITY_LEVEL_R_ENC_R_MAC - Each APDU response contains a R-MAC and
   </dd>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd><a class="el" href="structOPGP__ERROR__STATUS.html">OPGP_ERROR_STATUS</a> struct with error status OPGP_ERROR_STATUS_SUCCESS if no error occurs, otherwise error code and error message are contained in the <a class="el" href="structOPGP__ERROR__STATUS.html">OPGP_ERROR_STATUS</a> struct. </dd></dl>
+
+</div>
+</div>
+<a id="a2df91c55a03616618cbfefe0692a5b25"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a2df91c55a03616618cbfefe0692a5b25">&#9670;&nbsp;</a></span>GP211_store_scp04_keys()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">OPGP_API <a class="el" href="structOPGP__ERROR__STATUS.html">OPGP_ERROR_STATUS</a> GP211_store_scp04_keys </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="structOPGP__CARD__CONTEXT.html">OPGP_CARD_CONTEXT</a>&#160;</td>
+          <td class="paramname"><em>ctx</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="structOPGP__CARD__INFO.html">OPGP_CARD_INFO</a>&#160;</td>
+          <td class="paramname"><em>card</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="structGP211__SECURITY__INFO.html">GP211_SECURITY_INFO</a> *&#160;</td>
+          <td class="paramname"><em>sec</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="types_8h.html#a4bd6347187b497cd4ef537426e8b6329">PBYTE</a>&#160;</td>
+          <td class="paramname"><em>aid</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="types_8h.html#ad342ac907eb044443153a22f964bf0af">DWORD</a>&#160;</td>
+          <td class="paramname"><em>aidLen</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="types_8h.html#a4ae1dab0fb4b072a66584546209e7d58">BYTE</a>&#160;</td>
+          <td class="paramname"><em>kvn</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="types_8h.html#a4ae1dab0fb4b072a66584546209e7d58">BYTE</a>&#160;</td>
+          <td class="paramname"><em>type</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="types_8h.html#a4ae1dab0fb4b072a66584546209e7d58">BYTE</a>&#160;</td>
+          <td class="paramname"><em>access</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const <a class="el" href="types_8h.html#a4ae1dab0fb4b072a66584546209e7d58">BYTE</a> *&#160;</td>
+          <td class="paramname"><em>enc</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const <a class="el" href="types_8h.html#a4ae1dab0fb4b072a66584546209e7d58">BYTE</a> *&#160;</td>
+          <td class="paramname"><em>mac</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const <a class="el" href="types_8h.html#a4ae1dab0fb4b072a66584546209e7d58">BYTE</a> *&#160;</td>
+          <td class="paramname"><em>dek</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="types_8h.html#ad342ac907eb044443153a22f964bf0af">DWORD</a>&#160;</td>
+          <td class="paramname"><em>length</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const <a class="el" href="types_8h.html#a4ae1dab0fb4b072a66584546209e7d58">BYTE</a> *&#160;</td>
+          <td class="paramname"><em>configs</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="types_8h.html#a4ae1dab0fb4b072a66584546209e7d58">BYTE</a>&#160;</td>
+          <td class="paramname"><em>configLen</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const <a class="el" href="types_8h.html#a4ae1dab0fb4b072a66584546209e7d58">BYTE</a> *&#160;</td>
+          <td class="paramname"><em>restrictions</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="types_8h.html#a4ae1dab0fb4b072a66584546209e7d58">BYTE</a>&#160;</td>
+          <td class="paramname"><em>restrictionLen</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="types_8h.html#a4ae1dab0fb4b072a66584546209e7d58">BYTE</a> *&#160;</td>
+          <td class="paramname"><em>completed</em>&#160;</td>
+        </tr>
+        <tr>
+          <td></td>
+          <td>)</td>
+          <td></td><td></td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+<p>Store an SCP04 key set in the destination SD using an active SCP03/04 session. configs optionally replaces the domain list. restrictions is the optional tag 98 for this key set. Each list contains up to three distinct configuration IDs. access is the key access condition, or GP211_SCP04_DEFAULT_ACCESS to omit it. completed receives the last confirmed write (0, CONFIG_LIST_STORED or KEYS_STORED). </p>
 
 </div>
 </div>

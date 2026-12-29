@@ -50,6 +50,11 @@ extern "C"
 #define GP211_SCP01 0x01 //!< Secure Channel Protocol '01'
 #define GP211_SCP02 0x02 //!< Secure Channel Protocol '02'
 #define GP211_SCP03 0x03 //!< Secure Channel Protocol '03'
+#define GP211_SCP04 0x04 //!< Amendment K secure channel
+#define GP211_SCP04_AES_CBC 1
+#define GP211_SCP04_SM4 2
+#define GP211_SCP04_AES_GCM 3
+#define GP211_SCP04_AUTO 0xFF //!< Discover implementation option or security level
 #define GP211_SCP11 0x11 //!< Secure Channel Protocol '11'
 
 /** Secure Channel Protocol '01': "i" '05': Initiation mode explicit, C-MAC on modified APDU,
@@ -167,6 +172,13 @@ extern "C"
 #define GP211_SCP03_SECURITY_LEVEL_R_MAC 0x10 //!< Secure Channel Protocol '03': R-MAC. Used only with BEGIN R-MAC.
 #define GP211_SCP03_SECURITY_LEVEL_R_ENC_R_MAC 0x30 //!< Secure Channel Protocol '03': R-Encryption and R-MAC. Used only with BEGIN R-MAC.
 
+#define GP211_SCP04_SECURITY_LEVEL_NO_SECURE_MESSAGING 0x00
+#define GP211_SCP04_SECURITY_LEVEL_C_MAC 0x01
+#define GP211_SCP04_SECURITY_LEVEL_C_DEC_C_MAC 0x03
+#define GP211_SCP04_SECURITY_LEVEL_C_MAC_R_MAC 0x11
+#define GP211_SCP04_SECURITY_LEVEL_C_DEC_C_MAC_R_MAC 0x13
+#define GP211_SCP04_SECURITY_LEVEL_C_DEC_R_ENC_C_MAC_R_MAC 0x33
+
 #define GP211_SCP11_KEY_USAGE_QUALIFIER_C_MAC_R_MAC 0x34 //!< SCP11 key usage qualifier: C-MAC + R-MAC.
 #define GP211_SCP11_KEY_USAGE_QUALIFIER_C_DEC_R_ENC_C_MAC_R_MAC 0x3C //!< SCP11 key usage qualifier: C-DECRYPTION + R-ENCRYPTION + C-MAC + R-MAC.
 
@@ -245,7 +257,7 @@ typedef struct {
 	BYTE secureChannelProtocol; //!< The Secure Channel Protocol.
 	BYTE secureChannelProtocolImpl; //!< The Secure Channel Protocol implementation.
 	BYTE C_MACSessionKey[32]; //!< The Secure Channel C-MAC session key.
-	BYTE R_MACSessionKey[32]; //!< The Secure Channel R-MAC session key.
+	BYTE R_MACSessionKey[32]; //!< The R-MAC session key, or S-RENC for SCP04 AES-GCM.
 	BYTE encryptionSessionKey[32]; //!< The Secure Channel encryption session key.
 	BYTE dataEncryptionSessionKey[32]; //!< Secure Channel data encryption key.
     /*
@@ -256,10 +268,10 @@ typedef struct {
 	BYTE lastR_MAC[8]; //!< The last computed R-MAC.
 	/* Augusto: added two more attributes for key information */
 	BYTE keySetVersion; //!< The keyset version used in secure channel
-	BYTE keyIndex; //!< The key index used in secured channel
+	union { BYTE keyIndex; BYTE scp04Config; }; //!< SCP04 configuration or legacy key index
 	BYTE invokingAid[16]; //!< The invoking AID used for the mutual authentication.
 	DWORD invokingAidLength; //!< The length of the invoking AID buffer.
-	LONG sessionEncryptionCounter; //!< Session counter for SCP03 ICV encryption.
+	LONG sessionEncryptionCounter; //!< Command counter for SCP03 and SCP04. A negative SCP04 counter marks a failed exchange.
 	DWORD keyLength; //!< The key length. 16,24 or 32 bytes.
 } GP211_SECURITY_INFO;
 

@@ -40,23 +40,26 @@
   }
 </style>
 
-# GlobalPlatform 3.0.0
+# GlobalPlatform and GPShell 3.1.0
 
 ## Summary
 
-GlobalPlatform is an open-source C library and command-line tooling for managing
+[GlobalPlatform](https://github.com/kaoh/globalplatform) is an open-source C library and command-line tooling for managing
 OpenPlatform and GlobalPlatform smart cards. It is used to inspect cards, manage
 Security Domains and keys, load Java Card CAP files, and exchange APDUs through
 PC/SC readers.
 
 Highlights:
 
+- SCP04 authentication, secure messaging, and key provisioning (tested with simulated card responses).
+- Native MCP tools over stdio with `gpshell3 --mcp` and structured CLI output with `--output json`.
+
 - Complete GPShell3 SCP11a secure-channel workflow, including certificate,
   CA-KLOC, and elliptic-curve key-agreement provisioning.
 - DAP signing and loading through DAP-verifying Security Domains.
 - Delegated-management token workflows and receipt verification with AES, DES,
   RSA, and ECC keys.
-- Secure channels SCP01, SCP02, SCP03, and SCP11a; extended-length APDUs;
+- Secure channels SCP01, SCP02, SCP03, SCP04, and SCP11a; extended-length APDUs;
   multi-command sessions; raw APDU exchange; and an extensible PC/SC plugin.
 
 <section class="ai-assistant-callout" aria-labelledby="ai-assistant-heading">
@@ -84,6 +87,17 @@ and [legacy GPShell scripts](https://github.com/kaoh/globalplatform/tree/master/
 are included with the release packages.
 
 [GPShell3 demonstration playlist](https://www.youtube.com/watch?v=igqlIvuOB5o&list=PLg46pyBZ2z-wF8acSL1nWvWFU0WPmhwlD)
+
+### MCP Server
+
+`gpshell3` includes an embedded, native Model Context Protocol (MCP) server
+(`gpshell3 --mcp`) communicating over standard input/output (STDIO) using
+JSON-RPC 2.0 to expose typed smart card management operations (reader
+listing, card inspection, applet lifecycle, sessions, and APDU exchange) to
+AI tools and IDEs (JetBrains, VS Code, Cursor, Claude Desktop, OpenAI Codex).
+
+See the [Model Context Protocol (MCP) Integration](https://github.com/kaoh/globalplatform#model-context-protocol-mcp-integration)
+guide in the project README for setup instructions and IDE configuration details.
 
 ## Support And Consulting
 
@@ -121,13 +135,15 @@ For Linux and macOS command-line installations, use the
 [Homebrew tap](https://github.com/kaoh/homebrew-globalplatform). Manual build
 instructions are in the repository [README](https://github.com/kaoh/globalplatform).
 
+See the [contact hardware test](https://github.com/kaoh/globalplatform/blob/master/gpshell/examples/gpshell3/README.md#j3r452-contact-release-test) for the J3R452 lifecycle, ECC DAP and delegated-management checks.
+
 ## Library And SDK
 
 The [C API documentation](api/index.html) is generated from the release source.
 The library and its PC/SC plugin are available as CMake packages for developers
 embedding GlobalPlatform into their own applications.
 
-The Windows 3.0.0 release includes signed x86 and x64 shared-library SDK ZIP
+The Windows release includes signed x86 and x64 shared-library SDK ZIP
 archives. Each archive contains headers, import libraries, CMake package files,
 the GlobalPlatform and PC/SC plugin DLLs, required runtime dependencies, API
 documentation, and a minimal CMake consumer example.
