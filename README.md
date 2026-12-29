@@ -301,7 +301,7 @@ Use a suitable packet manager for your OS or install the programs and libraries 
 * [OpenSSL](http://www.openssl.org/) (Use OpenSSL 3)
 * [zlib](http://www.zlib.net/) (macOS should already bundle this, for Windows a pre-built version is included)
 * [cmocka](https://cmocka.org/) for running the tests
-* [Pandoc](https://pandoc.org/installing.html) for generating the man page the tests
+* [Pandoc](https://pandoc.org/installing.html) or [kramdown](https://kramdown.gettalong.org/) for generating the man pages (optional; can be disabled with `-DGPSHELL_BUILD_MAN_PAGE=OFF` or use `-DDISABLE_PANDOC=ON` to skip Pandoc only)
 
 ## Unix
 
@@ -440,6 +440,10 @@ The default log file under Unix systems is `/tmp/GlobalPlatform.log` if syslog i
 # Packaging
 
 cpack is used for packaging. 
+
+On Unix-like systems, CMake builds both shared and static library variants by default. To build
+only the shared libraries, configure with `-DBUILD_STATIC_LIBS=OFF`; to build
+only the static libraries, configure with `-DBUILD_SHARED_LIBS=OFF`.
 
 If only GPShell is in focus, a static build is recommended:
 

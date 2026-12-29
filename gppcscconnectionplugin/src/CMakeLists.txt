@@ -63,13 +63,8 @@ IF(UNIX)
   link_directories(${PCSC_LIBDIR})
 ENDIF()
 
-set(GPPCSC_BUILD_STATIC OFF)
-set(GPPCSC_BUILD_SHARED OFF)
-if(STATIC)
-  set(GPPCSC_BUILD_STATIC ON)
-else()
-  set(GPPCSC_BUILD_SHARED ON)
-endif()
+set(GPPCSC_BUILD_STATIC ${GLOBALPLATFORM_BUILD_STATIC})
+set(GPPCSC_BUILD_SHARED ${GLOBALPLATFORM_BUILD_SHARED})
 
 # Build shared and static variants
 if(GPPCSC_BUILD_SHARED)
@@ -84,6 +79,9 @@ endif()
 if(GPPCSC_BUILD_STATIC)
   ADD_LIBRARY(gppcscconnectionpluginStatic STATIC ${SOURCES})
   target_compile_definitions(gppcscconnectionpluginStatic PUBLIC OPGP_STATIC)
+  if(NOT WIN32)
+    set_target_properties(gppcscconnectionpluginStatic PROPERTIES POSITION_INDEPENDENT_CODE ON)
+  endif()
   if(TARGET globalplatformStatic)
     TARGET_LINK_LIBRARIES(gppcscconnectionpluginStatic PUBLIC globalplatformStatic ${PCSC_LIBRARIES})
   else()
@@ -124,12 +122,12 @@ IF(WIN32)
     INSTALL(TARGETS gppcscconnectionplugin
       EXPORT gppcscconnectionpluginTargets
       RUNTIME DESTINATION lib${LIB_SUFFIX}
-      ARCHIVE DESTINATION lib${LIB_SUFFIX})
+      ARCHIVE DESTINATION lib${LIB_SUFFIX} COMPONENT dev)
   endif()
   if(TARGET gppcscconnectionpluginStatic)
     INSTALL(TARGETS gppcscconnectionpluginStatic
       EXPORT gppcscconnectionpluginTargets
-      ARCHIVE DESTINATION lib${LIB_SUFFIX})
+      ARCHIVE DESTINATION lib${LIB_SUFFIX} COMPONENT dev)
   endif()
 ELSE(WIN32)
   if(TARGET gppcscconnectionplugin)
@@ -140,7 +138,7 @@ ELSE(WIN32)
   if(TARGET gppcscconnectionpluginStatic)
     INSTALL(TARGETS gppcscconnectionpluginStatic
       EXPORT gppcscconnectionpluginTargets
-      ARCHIVE DESTINATION lib${LIB_SUFFIX})
+      ARCHIVE DESTINATION lib${LIB_SUFFIX} COMPONENT dev)
   endif()
 ENDIF(WIN32)
 
