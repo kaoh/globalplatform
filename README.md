@@ -7,6 +7,9 @@ connection plugin.
 
 Highlights:
 
+- SCP04 authentication, secure messaging, and key provisioning (tested with simulated card responses).
+- Native MCP tools over stdio with `gpshell3 --mcp` and structured CLI output with `--output json`.
+
 - Complete GPShell3 SCP11a secure-channel workflow, including certificate,
   CA-KLOC, and elliptic-curve key-agreement provisioning.
 - DAP signing and loading through DAP-verifying Security Domains.
@@ -212,7 +215,7 @@ after lifecycle changes, re-authenticate via gpshell3_open_session.
 - **Card Mutation & Key Management (State-Changing)**:
   - `gpshell3_install`, `gpshell3_delete`, `gpshell3_put_key`, `gpshell3_update_registry`, `gpshell3_move`, `gpshell3_apdu`, etc.
 - **Safety Safeguards**:
-  - State-changing tools require explicit operator confirmation (via MCP Elicitation or IDE prompt) before executing destructive operations against a physical card.
+  - The server annotates state-changing tools. Clients must obtain operator approval before issuing these calls.
   - Raw cryptographic keys and PINs are strictly redacted from MCP results, error envelopes, and diagnostics.
 
 # Support and Consulting

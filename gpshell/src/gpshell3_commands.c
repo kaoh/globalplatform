@@ -1266,6 +1266,18 @@ static void print_received_receipt(const char *operation, const GP211_RECEIPT_DA
     print_receipt_confirmation_data(receiptData);
 }
 
+static void output_received_receipt(gpshell3_output_ctx_t *out, const char *field,
+                                    const char *operation, const GP211_RECEIPT_DATA *receipt) {
+    if (out && out->mode == OUTPUT_FORMAT_JSON) {
+        BYTE payload[1024];
+        size_t length = sizeof(payload);
+        if (build_receipt_response_apdu_payload(receipt, payload, &length) == 0)
+            gpshell3_output_add_hex(out, field, payload, (DWORD)length);
+    } else {
+        print_received_receipt(operation, receipt);
+    }
+}
+
 static int parse_receipt_verify_key(const char *cmd, const char *typeOpt, const char *keyHex, const char *pemSpec,
                                     RECEIPT_VERIFY_KEY_INPUT *out) {
     const char *type = typeOpt ? typeOpt : "aes";
@@ -1365,6 +1377,7 @@ static int select_isd(OPGP_CARD_CONTEXT ctx, OPGP_CARD_INFO info, GP211_SECURITY
             if (aidlen <= sizeof(g_selected_isd)) { memcpy(g_selected_isd, aidbuf, aidlen); g_selected_isd_len = (DWORD)aidlen; }
             return 0;
         }
+        return -1; /* An explicit domain must never fall back to the issuer. */
     }
     s = OPGP_select_application(ctx, info, sec, (PBYTE)GP231_ISD_AID, 8);
     if (status_ok(s, true)) {
@@ -2531,11 +2544,11 @@ static int cmd_list_keys(OPGP_CARD_CONTEXT ctx, OPGP_CARD_INFO info, GP211_SECUR
             return -1;
         }
 
-        for (DWORD i = 0; i < ilen; i++) {
-            if (all_len < (DWORD)(sizeof(all) / sizeof(all[0]))) {
-                all[all_len++] = infos[i];
-            }
+        if (ilen > ARRAY_SIZE(all) - all_len || keyIndex == 255) {
+            if (out) gpshell3_report_error(out, "INCOMPLETE_INVENTORY", "Key inventory exceeds supported size");
+            return -1;
         }
+        for (DWORD i = 0; i < ilen; i++) all[all_len++] = infos[i];
 
         keyIndex++;
     }
@@ -2625,7 +2638,7 @@ static int cmd_list_keys(OPGP_CARD_CONTEXT ctx, OPGP_CARD_INFO info, GP211_SECUR
     return 0;
 }
 static int cmd_install(OPGP_CARD_CONTEXT ctx, OPGP_CARD_INFO info, GP211_SECURITY_INFO *sec,
-                       int argc, char **argv) {
+                       int argc, char **argv, gpshell3_output_ctx_t *out) {
     int load_only = 0;
     int install_only = 0;
     DWORD v_data_limit = 0, nv_data_limit = 0;
@@ -2799,7 +2812,7 @@ static int cmd_install(OPGP_CARD_CONTEXT ctx, OPGP_CARD_INFO info, GP211_SECURIT
             return -1;
         }
         if (receiptAvail) {
-            print_received_receipt("Load", &receipt);
+            output_received_receipt(out, "loadReceipt", "Load", &receipt);
         }
         if (load_only) { return 0; }
     }
@@ -2886,7 +2899,7 @@ static int cmd_install(OPGP_CARD_CONTEXT ctx, OPGP_CARD_INFO info, GP211_SECURIT
             return -1;
         }
         if (rec2Avail) {
-            print_received_receipt("Install", &rec2);
+            output_received_receipt(out, "installReceipt", "Install", &rec2);
         }
     } else {
         // Neither provided: iterate over all applets from CAP
@@ -2913,7 +2926,7 @@ static int cmd_install(OPGP_CARD_CONTEXT ctx, OPGP_CARD_INFO info, GP211_SECURIT
                 return -1;
             }
             if (rec2Avail) {
-                print_received_receipt("Install", &rec2);
+                output_received_receipt(out, "installReceipt", "Install", &rec2);
             }
             i++;
         }
@@ -2929,7 +2942,7 @@ static int cmd_install_sd(OPGP_CARD_CONTEXT ctx, OPGP_CARD_INFO info, GP211_SECU
                           int argc, char **argv,
                           BYTE keyset_ver, BYTE key_index, int derivation, const char *sec_level_opt, int verbose,
                           BYTE *baseKeyPtr, BYTE *encKeyPtr, BYTE *macKeyPtr, BYTE *dekKeyPtr, BYTE keyLength,
-                          const char *scp_protocol, const char *scp_impl) {
+                          const char *scp_protocol, const char *scp_impl, gpshell3_output_ctx_t *out) {
     const char *load_file_hex = NULL;
     const char *module_hex = NULL;
     const char *extradition_here_opt = NULL;
@@ -2942,7 +2955,7 @@ static int cmd_install_sd(OPGP_CARD_CONTEXT ctx, OPGP_CARD_INFO info, GP211_SECU
         if (strcmp(argv[ai], "--load-file") == 0 && ai + 1 < argc) { load_file_hex = argv[++ai]; }
         else if (strcmp(argv[ai], "--module") == 0 && ai + 1 < argc) { module_hex = argv[++ai]; }
         else if (strcmp(argv[ai], "--expl-personalized") == 0) { expl_personalized = 1; }
-        else if (strcmp(argv[ai], "--priv") == 0 && ai + 1 < argc) { priv_list = argv[++ai]; }
+        else if ((!strcmp(argv[ai], "--priv") || !strcmp(argv[ai], "--privileges")) && ai + 1 < argc) { priv_list = argv[++ai]; }
         else if (strcmp(argv[ai], "--extradition-here") == 0 && ai + 1 < argc) { extradition_here_opt = argv[++ai]; }
         else if (strcmp(argv[ai], "--delete-here") == 0 && ai + 1 < argc) { delete_here_opt = argv[++ai]; }
         else if (strcmp(argv[ai], "--extradition-away") == 0 && ai + 1 < argc) { extradition_away_opt = argv[++ai]; }
@@ -3076,7 +3089,7 @@ static int cmd_install_sd(OPGP_CARD_CONTEXT ctx, OPGP_CARD_INFO info, GP211_SECU
         return -1;
     }
     if (recAvail) {
-        print_received_receipt("Install SD", &rec);
+        output_received_receipt(out, "installReceipt", "Install SD", &rec);
     }
 
     // TODO: add card data
@@ -3119,7 +3132,7 @@ static int cmd_install_sd(OPGP_CARD_CONTEXT ctx, OPGP_CARD_INFO info, GP211_SECU
     return 0;
 }
 
-static int cmd_delete(OPGP_CARD_CONTEXT ctx, OPGP_CARD_INFO info, GP211_SECURITY_INFO *sec, int argc, char **argv) {
+static int cmd_delete(OPGP_CARD_CONTEXT ctx, OPGP_CARD_INFO info, GP211_SECURITY_INFO *sec, int argc, char **argv, gpshell3_output_ctx_t *out) {
     const char *aid_hex = NULL;
     const char *token_hex = NULL;
     BYTE delete_token[255];
@@ -3166,7 +3179,7 @@ static int cmd_delete(OPGP_CARD_CONTEXT ctx, OPGP_CARD_INFO info, GP211_SECURITY
         return -1;
     }
     if (recAvail) {
-        print_received_receipt("Delete", &rec);
+        output_received_receipt(out, "deleteReceipt", "Delete", &rec);
     }
     return 0;
 }
@@ -3843,10 +3856,10 @@ static int cmd_put_dm_token(OPGP_CARD_CONTEXT ctx, OPGP_CARD_INFO info, GP211_SE
     char *pass=NULL;
 
     for (int i=0; i<argc; i++) {
-        if (strcmp(argv[i], "--kv")==0 && i+1<argc) {
+        if ((!strcmp(argv[i], "--kv") || !strcmp(argv[i], "--key-set-version")) && i+1<argc) {
             setVer = (BYTE)parse_int(argv[++i]);
         }
-        else if (strcmp(argv[i], "--new-kv")==0 && i+1<argc) {
+        else if ((!strcmp(argv[i], "--new-kv") || !strcmp(argv[i], "--new-key-set-version")) && i+1<argc) {
             newSetVer = (BYTE)parse_int(argv[++i]);
         }
         else if (strcmp(argv[i], "--token-type")==0 && i+1<argc) {
@@ -3900,10 +3913,10 @@ static int cmd_put_dm_receipt(OPGP_CARD_CONTEXT ctx, OPGP_CARD_INFO info, GP211_
     DWORD keyLength=0;
 
     for (int i=0; i<argc; i++) {
-        if (strcmp(argv[i], "--kv")==0 && i+1<argc) {
+        if ((!strcmp(argv[i], "--kv") || !strcmp(argv[i], "--key-set-version")) && i+1<argc) {
             setVer = (BYTE)parse_int(argv[++i]);
         }
-        else if (strcmp(argv[i], "--new-kv")==0 && i+1<argc) {
+        else if ((!strcmp(argv[i], "--new-kv") || !strcmp(argv[i], "--new-key-set-version")) && i+1<argc) {
             newSetVer = (BYTE)parse_int(argv[++i]);
         }
         else if (strcmp(argv[i], "--receipt-type")==0 && i+1<argc) {
@@ -3957,9 +3970,9 @@ static int cmd_put_dap_key(OPGP_CARD_CONTEXT ctx, OPGP_CARD_INFO info, GP211_SEC
     char *pass = NULL;
 
     for (int i = 0; i < argc; i++) {
-        if (strcmp(argv[i], "--kv") == 0 && i + 1 < argc) {
+        if ((!strcmp(argv[i], "--kv") || !strcmp(argv[i], "--key-set-version")) && i + 1 < argc) {
             setVer = (BYTE)parse_int(argv[++i]);
-        } else if (strcmp(argv[i], "--new-kv") == 0 && i + 1 < argc) {
+        } else if ((!strcmp(argv[i], "--new-kv") || !strcmp(argv[i], "--new-key-set-version")) && i + 1 < argc) {
             newSetVer = (BYTE)parse_int(argv[++i]);
         } else if (strcmp(argv[i], "--key-type") == 0 && i + 1 < argc) {
             keyTypeStr = argv[++i];
@@ -6014,7 +6027,7 @@ static void sync_session_globals_from(gpshell3_session_t *session) {
 
 #define GEN_SCHEMA_STUBS(name)
 
-static char** json_to_argv(cJSON *args, int *argc_out) {
+static char** json_to_argv_with_operand(cJSON *args, int *argc_out, const char *operand) {
     if (!args || !cJSON_IsObject(args)) {
         *argc_out = 0;
         return NULL;
@@ -6043,6 +6056,7 @@ static char** json_to_argv(cJSON *args, int *argc_out) {
         if (k && (!strcmp(k, "sessionId") || !strcmp(k, "session_id"))) {
             continue;
         }
+        if (operand && k && !strcmp(k, operand)) continue;
         char flag[128];
         flag[0] = '\0';
         if (k) {
@@ -6090,8 +6104,16 @@ static char** json_to_argv(cJSON *args, int *argc_out) {
             argv[i++] = strdup(jbuf);
         }
     }
+    if (operand) {
+        const char *value = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(args, operand));
+        if (value) argv[i++] = strdup(value);
+    }
     *argc_out = i;
     return argv;
+}
+
+static char** json_to_argv(cJSON *args, int *argc_out) {
+    return json_to_argv_with_operand(args, argc_out, NULL);
 }
 
 static void free_argv(int argc, char **argv) {
@@ -7150,6 +7172,11 @@ cJSON *gpshell3_cmd_install_input_schema(void) {
     gpshell3_schema_add_prop_string(s, "applet", "Applet instance AID (hex)", false);
     gpshell3_schema_add_prop_string(s, "privileges", "Privileges list", false);
     gpshell3_schema_add_prop_string(s, "params", "Install params (hex)", false);
+    gpshell3_schema_add_prop_string(s, "hash", "Load file hash", false);
+    gpshell3_schema_add_prop_string(s, "dap", "DAP signature", false);
+    gpshell3_schema_add_prop_string(s, "dapSd", "DAP security domain AID", false);
+    gpshell3_schema_add_prop_string(s, "loadToken", "Load token", false);
+    gpshell3_schema_add_prop_string(s, "installToken", "Install token", false);
     return s;
 }
 cJSON *gpshell3_cmd_install_output_schema(void) {
@@ -7161,7 +7188,7 @@ int gpshell3_cmd_install_cli(gpshell3_session_t *session, int argc, char **argv,
     gpshell3_output_set_command(out, "gpshell3_install");
     if (!session || !session->is_connected) { gpshell3_report_error(out, "SESSION_REQUIRED", "install requires active session"); return -1; }
     sync_session_globals_to(session);
-    int rc = cmd_install(session->ctx, session->info, &session->sec, argc, argv);
+    int rc = cmd_install(session->ctx, session->info, &session->sec, argc, argv, out);
     if (rc == 0 && out && out->mode == OUTPUT_FORMAT_JSON) gpshell3_output_add_bool(out, "installed", true);
     sync_session_globals_from(session);
     return rc;
@@ -7177,6 +7204,9 @@ int gpshell3_cmd_install_cmd(gpshell3_session_t *session, cJSON *args, gpshell3_
 cJSON *gpshell3_cmd_install_sd_input_schema(void) {
     cJSON *s = gpshell3_schema_object();
     gpshell3_schema_add_prop_string(s, "instanceAid", "Security Domain instance AID (hex)", true);
+    gpshell3_schema_add_prop_string(s, "privileges", "Security Domain privileges", false);
+    gpshell3_schema_add_prop_string(s, "loadFile", "Load file AID", false);
+    gpshell3_schema_add_prop_string(s, "module", "Module AID", false);
     return s;
 }
 cJSON *gpshell3_cmd_install_sd_output_schema(void) {
@@ -7189,13 +7219,13 @@ int gpshell3_cmd_install_sd_cli(gpshell3_session_t *session, int argc, char **ar
     if (!session || !session->is_connected) { gpshell3_report_error(out, "SESSION_REQUIRED", "install-sd requires active session"); return -1; }
     sync_session_globals_to(session);
     int rc = cmd_install_sd(session->ctx, session->info, &session->sec, argc, argv,
-                            1, 0, 0, "mac+enc", 0, NULL, NULL, NULL, NULL, 16, NULL, NULL);
+                            1, 0, 0, "mac+enc", 0, NULL, NULL, NULL, NULL, 16, NULL, NULL, out);
     if (rc == 0 && out && out->mode == OUTPUT_FORMAT_JSON) gpshell3_output_add_bool(out, "installed", true);
     sync_session_globals_from(session);
     return rc;
 }
 int gpshell3_cmd_install_sd_cmd(gpshell3_session_t *session, cJSON *args, gpshell3_output_ctx_t *out) {
-    int argc = 0; char **argv = json_to_argv(args, &argc);
+    int argc = 0; char **argv = json_to_argv_with_operand(args, &argc, "instanceAid");
     int rc = gpshell3_cmd_install_sd_cli(session, argc, argv, out);
     free_argv(argc, argv);
     return rc;
@@ -7216,7 +7246,7 @@ int gpshell3_cmd_delete_cli(gpshell3_session_t *session, int argc, char **argv, 
     gpshell3_output_set_command(out, "gpshell3_delete");
     if (!session || !session->is_connected) { gpshell3_report_error(out, "SESSION_REQUIRED", "delete requires active session"); return -1; }
     sync_session_globals_to(session);
-    int rc = cmd_delete(session->ctx, session->info, &session->sec, argc, argv);
+    int rc = cmd_delete(session->ctx, session->info, &session->sec, argc, argv, out);
     if (rc == 0 && out && out->mode == OUTPUT_FORMAT_JSON) gpshell3_output_add_bool(out, "deleted", true);
     sync_session_globals_from(session);
     return rc;
@@ -7363,6 +7393,8 @@ cJSON *gpshell3_cmd_put_dm_token_input_schema(void) {
     cJSON *s = gpshell3_schema_object();
     gpshell3_schema_add_prop_int(s, "keySetVersion", "Key set version", true);
     gpshell3_schema_add_prop_string(s, "pem", "PEM file path", true);
+    gpshell3_schema_add_prop_string(s, "tokenType", "Token key type", false);
+    gpshell3_schema_add_prop_int(s, "newKeySetVersion", "Destination key version", false);
     return s;
 }
 cJSON *gpshell3_cmd_put_dm_token_output_schema(void) {
@@ -7380,7 +7412,7 @@ int gpshell3_cmd_put_dm_token_cli(gpshell3_session_t *session, int argc, char **
     return rc;
 }
 int gpshell3_cmd_put_dm_token_cmd(gpshell3_session_t *session, cJSON *args, gpshell3_output_ctx_t *out) {
-    int argc = 0; char **argv = json_to_argv(args, &argc);
+    int argc = 0; char **argv = json_to_argv_with_operand(args, &argc, "pem");
     int rc = gpshell3_cmd_put_dm_token_cli(session, argc, argv, out);
     free_argv(argc, argv);
     return rc;
@@ -7391,6 +7423,8 @@ cJSON *gpshell3_cmd_put_dm_receipt_input_schema(void) {
     cJSON *s = gpshell3_schema_object();
     gpshell3_schema_add_prop_int(s, "keySetVersion", "Key set version", true);
     gpshell3_schema_add_prop_string(s, "key", "Receipt key (hex)", true);
+    gpshell3_schema_add_prop_string(s, "receiptType", "Receipt key type", false);
+    gpshell3_schema_add_prop_int(s, "newKeySetVersion", "Destination key version", false);
     return s;
 }
 cJSON *gpshell3_cmd_put_dm_receipt_output_schema(void) {
@@ -7408,7 +7442,7 @@ int gpshell3_cmd_put_dm_receipt_cli(gpshell3_session_t *session, int argc, char 
     return rc;
 }
 int gpshell3_cmd_put_dm_receipt_cmd(gpshell3_session_t *session, cJSON *args, gpshell3_output_ctx_t *out) {
-    int argc = 0; char **argv = json_to_argv(args, &argc);
+    int argc = 0; char **argv = json_to_argv_with_operand(args, &argc, "key");
     int rc = gpshell3_cmd_put_dm_receipt_cli(session, argc, argv, out);
     free_argv(argc, argv);
     return rc;
@@ -7419,6 +7453,8 @@ cJSON *gpshell3_cmd_put_dap_key_input_schema(void) {
     cJSON *s = gpshell3_schema_object();
     gpshell3_schema_add_prop_int(s, "keySetVersion", "Key set version", true);
     gpshell3_schema_add_prop_string(s, "pem", "PEM file path", true);
+    gpshell3_schema_add_prop_string(s, "keyType", "DAP key type", false);
+    gpshell3_schema_add_prop_int(s, "newKeySetVersion", "Destination key version", false);
     return s;
 }
 cJSON *gpshell3_cmd_put_dap_key_output_schema(void) {
@@ -7436,7 +7472,7 @@ int gpshell3_cmd_put_dap_key_cli(gpshell3_session_t *session, int argc, char **a
     return rc;
 }
 int gpshell3_cmd_put_dap_key_cmd(gpshell3_session_t *session, cJSON *args, gpshell3_output_ctx_t *out) {
-    int argc = 0; char **argv = json_to_argv(args, &argc);
+    int argc = 0; char **argv = json_to_argv_with_operand(args, &argc, "pem");
     int rc = gpshell3_cmd_put_dap_key_cli(session, argc, argv, out);
     free_argv(argc, argv);
     return rc;

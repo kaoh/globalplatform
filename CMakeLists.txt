@@ -9,7 +9,7 @@ cmake_policy(VERSION 3.10)
 set(CMAKE_MACOSX_RPATH 1)
 
 # With cmake >= 3.21, version can be set in project().
-set(GPSHELL_VERSION 3.0.0)
+set(GPSHELL_VERSION 3.1.0)
 
 if(NOT CMAKE_BUILD_TYPE)
     set(CMAKE_BUILD_TYPE Release)

@@ -71,7 +71,7 @@ jobs:
           ctest --test-dir out/build/ci -LE integration --show-only=json-v1 > "$RUNNER_TEMP/tests.json"
           python3 - "$RUNNER_TEMP/tests.json" <<'PY'
           import json, sys
-          expected = set('''scp01Test scp02Test scp03Test scp11Test cryptoTest
+          expected = set('''scp01Test scp02Test scp03Test scp04Test scp11Test gpshell3OutputTest gpshell3RegistryTest gpshell3SessionTest gpshell3McpTest cryptoTest
                             statusTest installDataTest getDataTest storeDataTest'''.split())
           with open(sys.argv[1]) as inventory:
               missing = expected - {test['name'] for test in json.load(inventory)['tests']}
@@ -79,5 +79,63 @@ jobs:
               sys.exit('Missing cardless tests: ' + ', '.join(sorted(missing)))
           PY
 
+      - name: Test release-runner recovery without a card
+        run: python3 gpshell/tests/test_smoke.py
+
       - name: Run cardless tests
         run: ctest --test-dir out/build/ci -LE integration --output-on-failure --no-tests=error
+
+  public-layout:
+    name: Public C ABI / ${{ matrix.os }} / ${{ matrix.arch }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        include:
+          - {os: ubuntu-latest, arch: x64}
+          - {os: macos-latest, arch: arm64}
+          - {os: windows-2022, arch: x64}
+          - {os: windows-2022, arch: x86}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: 3.0.0
+          path: abi-baseline
+      - uses: ilammy/msvc-dev-cmd@v1
+        if: runner.os == 'Windows'
+        with:
+          arch: ${{ matrix.arch }}
+      - name: Compare Windows SDK layouts
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          foreach ($tree in @('abi-baseline', '.')) {
+            cl /nologo /I"$tree/globalplatform/src" globalplatform/tests/scp04_abi.c /Fe:probe.exe
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+            ./probe.exe > "$tree/layout.txt"
+          }
+          if (Compare-Object (Get-Content abi-baseline/layout.txt) (Get-Content layout.txt)) {
+            throw 'Public ABI changed'
+          }
+      - name: Compare Unix SDK layouts
+        if: runner.os != 'Windows'
+        run: |
+          for tree in abi-baseline .; do
+            cc -I"$tree/globalplatform/src" -I"$tree/globalplatform/src/pcsclite-includes" \
+              globalplatform/tests/scp04_abi.c -o probe
+            ./probe > "$tree/layout.txt"
+          done
+          diff -u abi-baseline/layout.txt layout.txt
+
+  macos-cardless:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install cmocka pkg-config openssl@3 pandoc pcsc-lite
+      - run: |
+          export PKG_CONFIG_PATH="$(brew --prefix pcsc-lite)/lib/pkgconfig"
+          cmake -S . -B build -DTESTING=ON -DINTEGRATION_TESTING=OFF \
+            -DCMAKE_BUILD_TYPE=Release -DOPENSSL_ROOT_DIR="$(brew --prefix openssl@3)"
+          cmake --build build --parallel 4
+          ctest --test-dir build -LE integration --output-on-failure --no-tests=error
+          python3 gpshell/tests/test_smoke.py

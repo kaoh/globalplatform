@@ -40,7 +40,7 @@
   }
 </style>
 
-# GlobalPlatform 3.0.0
+# GlobalPlatform and GPShell 3.1.0
 
 ## Summary
 
@@ -51,12 +51,15 @@ PC/SC readers.
 
 Highlights:
 
+- SCP04 authentication, secure messaging, and key provisioning (tested with simulated card responses).
+- Native MCP tools over stdio with `gpshell3 --mcp` and structured CLI output with `--output json`.
+
 - Complete GPShell3 SCP11a secure-channel workflow, including certificate,
   CA-KLOC, and elliptic-curve key-agreement provisioning.
 - DAP signing and loading through DAP-verifying Security Domains.
 - Delegated-management token workflows and receipt verification with AES, DES,
   RSA, and ECC keys.
-- Secure channels SCP01, SCP02, SCP03, and SCP11a; extended-length APDUs;
+- Secure channels SCP01, SCP02, SCP03, SCP04, and SCP11a; extended-length APDUs;
   multi-command sessions; raw APDU exchange; and an extensible PC/SC plugin.
 
 <section class="ai-assistant-callout" aria-labelledby="ai-assistant-heading">
@@ -132,13 +135,15 @@ For Linux and macOS command-line installations, use the
 [Homebrew tap](https://github.com/kaoh/homebrew-globalplatform). Manual build
 instructions are in the repository [README](https://github.com/kaoh/globalplatform).
 
+See the [contact hardware test](https://github.com/kaoh/globalplatform/blob/master/gpshell/examples/gpshell3/README.md#j3r452-contact-release-test) for the J3R452 lifecycle, ECC DAP and delegated-management checks.
+
 ## Library And SDK
 
 The [C API documentation](api/index.html) is generated from the release source.
 The library and its PC/SC plugin are available as CMake packages for developers
 embedding GlobalPlatform into their own applications.
 
-The Windows 3.0.0 release includes signed x86 and x64 shared-library SDK ZIP
+The Windows release includes signed x86 and x64 shared-library SDK ZIP
 archives. Each archive contains headers, import libraries, CMake package files,
 the GlobalPlatform and PC/SC plugin DLLs, required runtime dependencies, API
 documentation, and a minimal CMake consumer example.

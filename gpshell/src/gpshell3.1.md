@@ -108,6 +108,8 @@ Example:
 gpshell3 list-apps
 ```
 
+An explicitly selected `--sd` must be available before authentication can proceed.
+
 ## list-keys
 
 List key information grouped by key set version (`kv`), including key types and size.
@@ -910,7 +912,7 @@ gpshell3 --mcp
 - **Tool Discovery (`tools/list`)**: Exposes all 47 commands as typed tools (`gpshell3_<cmd_name>`), complete with strict parameter schemas, descriptions, and risk annotations (`destructive`, `readOnly`).
 - **Session Lifecycle**: Explicit session management via `gpshell3_open_session` (unauthenticated by default when called with `{}`, or authenticated when `authentication` keys are provided) and `gpshell3_close_session`. Returns the card ATR, connected reader, selected ISD, and an opaque `session_id` to maintain card state across chained tool calls without guessing keys. An established session persists across multiple commands by default; if a card resets its security status during lifecycle operations (such as package deletion) and returns status word `6982` (`AUTHENTICATION_REQUIRED`), calling `gpshell3_open_session` with credentials renews the session.
 - **Credential Protection**: Cryptographic keys, PINs, and sensitive passphrases passed to `open_session` or `put-key` are never reflected in tool output, error responses, or diagnostic streams.
-- **Safety & Elicitation**: Mutating card operations (`install`, `delete`, `put-key`, `move`, `update-registry`, `apdu`) trigger user confirmation (MCP Elicitation) before any physical card modification occurs.
+- The server annotates state-changing tools. Clients must obtain operator approval before issuing these calls.
 
 ### Persistent AI Agent Preferences & Configuration
 

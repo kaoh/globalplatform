@@ -5,8 +5,12 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 GPSHELL3_BIN="${GPSHELL3_BIN:-gpshell3}"
 CAP_FILE="${CAP_FILE:-${SCRIPT_DIR}/helloworld.cap}"
-ECC_PUBLIC_KEY="${ECC_PUBLIC_KEY:-${SCRIPT_DIR}/../../globalplatform/src/ecc_public_key_test.pem}"
-ECC_PRIVATE_KEY="${ECC_PRIVATE_KEY:-${SCRIPT_DIR}/../../globalplatform/src/ecc_private_key_test.pem}"
+FIXTURE_DIR="$SCRIPT_DIR"
+if [[ ! -f "$FIXTURE_DIR/ecc_public_key_test.pem" ]]; then
+    FIXTURE_DIR="$SCRIPT_DIR/../../../globalplatform/src"
+fi
+ECC_PUBLIC_KEY="${ECC_PUBLIC_KEY:-${FIXTURE_DIR}/ecc_public_key_test.pem}"
+ECC_PRIVATE_KEY="${ECC_PRIVATE_KEY:-${FIXTURE_DIR}/ecc_private_key_test.pem}"
 
 SD_AID="D4D4D4D4D4010101"
 SD_PKG_AID="A0000001515350"
@@ -26,15 +30,12 @@ done
 echo "Running delegated-management ECC flow with ${GPSHELL3_BIN}"
 
 # test_dm_put_token_key_ecc
-"$GPSHELL3_BIN" del-key --kv 0x70 || true
 "$GPSHELL3_BIN" put-dm-token --kv 0 --new-kv 0x70 --token-type ecc "$ECC_PUBLIC_KEY"
 
 # test_dm_put_receipt_key_aes256
-"$GPSHELL3_BIN" del-key --kv 0x71 || true
 "$GPSHELL3_BIN" put-dm-receipt --kv 0 --new-kv 0x71 --receipt-type aes "$RECEIPT_KEY"
 
 # test_dm_install_sd_with_delegated_management
-"$GPSHELL3_BIN" delete "$SD_AID" || true
 "$GPSHELL3_BIN" install-sd \
     --load-file "$SD_PKG_AID" \
     --module "$SD_MODULE_AID" \

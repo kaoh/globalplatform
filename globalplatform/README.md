@@ -3,6 +3,8 @@
 This is a C library providing an API to access OpenPlatform 2.0.1' and
 GlobalPlatform 2.1.1 conforming smart cards and later.
 
+SCP04 sessions and key provisioning are available through `GP211_scp04_authenticate` and `GP211_store_scp04_keys`. SCP04 is tested with simulated card responses. See the [C API reference](https://kaoh.github.io/globalplatform/api/).
+
 # Compilation
 
 Clone the project from GitHub or download the zip file (also available under the Clone tab).

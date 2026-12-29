@@ -4,6 +4,35 @@ This directory contains small shell scripts that exercise `gpshell3` card-manage
 
 Do not run these scripts against a production card or an unknown card. Confirm the target card, reader, keys, secure-channel protocol, and expected AIDs first. Failed authentication attempts or key-management commands can lock or permanently change a card.
 
+## J3R452 contact release test
+
+Use Python 3 and the candidate GPShell3 binary. Disconnect the YubiKey and use the exact
+contact reader name. Confirm that the card has the factory SCP03 profile with a common
+ENC/MAC/DEK key and that newly created Security Domains inherit that key and version.
+Use only one process with this card. Supply the actual ISD AID and key version for
+your card. The runner asks for the shared key at the terminal.
+
+```sh
+python3 smoke-test.py --binary /path/to/gpshell3 --reader "READER NAME" --isd ISD_HEX --kv VERSION --scp 03
+```
+
+On Windows 11 run the same command with `py -3` and the path to the native
+`gpshell3.exe`. Run from a writable directory and pass the script path when the
+examples are installed elsewhere. Inspect the displayed inventory before typing RUN.
+Declare any known factory application individually with `--factory-app AID`.
+The default sequence installs and removes HelloWorld, verifies ECC DAP loading,
+and uses ECC delegated-management tokens. Each phase ends with a fresh ISD
+authentication and a comparison against the original registry and key metadata.
+The temporary DM token and receipt keys occupy previously empty ISD versions
+0x70 and 0x71. The ISD authentication keys remain in place.
+
+After interruption, keep `j3r452-cleanup.json`, reconnect the same card and
+repeat the command with `--cleanup`. The journal contains the card fingerprint,
+original inventory and test objects. A failed authentication requires operator
+review before a new invocation. Use `--flow install|dap|dm` to run a single phase.
+SCP04 and SCP11a are covered by cardless tests for this release. The hardware
+suite uses the contact reader exclusively.
+
 ## Directory Contents
 
 - `helloworld.cap`: test CAP file used by the install, DAP, and delegated-management flows.

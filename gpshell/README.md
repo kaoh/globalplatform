@@ -74,7 +74,7 @@ graph TD
     Main -->|--mcp| MCP["MCP Server (gpshell3_mcp.c)"]
     Main -->|CLI Command| Reg["Command Registry (gpshell3_registry.c)"]
     MCP -->|Query Schemas & Tools| Reg
-    MCP -->|tools/call & Elicitation| Reg
+    MCP -->|tools/call| Reg
     Reg -->|Execute Command| Cmd["Command Handlers (gpshell3_commands.c)"]
     Cmd -->|Card Connection & Auth| Sess["Session Manager (gpshell3_session.c)"]
     Sess -->|PC/SC & APDUs| GP["libglobalplatform & PC/SC Plugin"]
@@ -90,9 +90,9 @@ graph TD
 | `gpshell3.c` | CLI entry point. Parses global command-line options (`--output`, `--mcp`, `--reader`, `--sd`, `--sec`, keys), initializes registry/session, and routes execution to CLI command handlers or starts the MCP STDIO server. |
 | `gpshell3_registry.h`, `gpshell3_registry.c` | Central Command Registry. Serves as single source of truth for command metadata, CLI option mapping, MCP tool naming (`gpshell3_<cmd>`), JSON input/output schemas for LLMs, and risk level (`is_destructive`, `requires_session`). |
 | `gpshell3_commands.h`, `gpshell3_commands.c` | Reusable command execution logic for all 45 smart card and offline operations (query, mutation, key management, receipt/token verification), supporting both CLI argument lists and structured cJSON arguments. |
-| `gpshell3_session.h`, `gpshell3_session.c` | Smart card session controller. Encapsulates PC/SC connection handles, ISD selection, mutual authentication (SCP01, SCP02, SCP03, SCP11), explicit MCP session tokens (`session_id`), and cryptographic memory zeroization upon close. |
+| `gpshell3_session.h`, `gpshell3_session.c` | Smart card session controller. Encapsulates PC/SC connection handles, ISD selection, mutual authentication (SCP01, SCP02, SCP03, SCP04, SCP11), explicit MCP session tokens (`session_id`), and cryptographic memory zeroization upon close. |
 | `gpshell3_output.h`, `gpshell3_output.c` | Generic dual-format presentation & error reporting engine. Emits formatted text in default CLI mode or structured JSON envelopes in `--output json` and MCP modes (`gpshell3_output_ctx_t`, `gpshell3_report_error`, `gpshell3_report_opgp_error`). |
-| `gpshell3_mcp.h`, `gpshell3_mcp.c` | Native Model Context Protocol (MCP) JSON-RPC 2.0 server over STDIO. Handles `initialize`, `ping`, `tools/list`, `tools/call`, mutation safety checks (MCP Elicitation), and sensitive credential redaction. |
+| `gpshell3_mcp.h`, `gpshell3_mcp.c` | Native Model Context Protocol (MCP) JSON-RPC 2.0 server over STDIO. Handles `initialize`, `ping`, `tools/list`, `tools/call`, tool risk annotations, and sensitive credential redaction. |
 | `cJSON.h`, `cJSON.c` | Embedded, zero-dependency ANSI C JSON parser and AST serializer. |
 | `gpshell3.1.md` | Comprehensive user manual and man page documentation for `gpshell3`. |
 
@@ -211,10 +211,10 @@ after lifecycle changes, re-authenticate via gpshell3_open_session.
 - **Session Lifecycle**: Use `gpshell3_open_session` as the prerequisite tool to establish a smart card session (unauthenticated by default when called with `{}`, or authenticated when `authentication` keys are provided) for card management operations (`gpshell3_list_apps`, `gpshell3_install`, `gpshell3_delete`, `gpshell3_put_key`), and close the session with `gpshell3_close_session`.
 - **Structured Error Handling**: Pay attention to returned ISO status words (e.g., SW `6982` / `AUTHENTICATION_REQUIRED`). Missing authentication indicates that key-based authentication is required, not that the MCP server or card reader failed; never guess authentication keys. If card state resets after lifecycle changes (such as package deletion), re-authenticate with `gpshell3_open_session`.
 
-#### Safe Session & Elicitation Workflow
+#### Session and Operator Approval
 
-- **Explicit Session Management**: `gpshell3_open_session` initiates PC/SC communication and optional mutual authentication (SCP01, SCP02, SCP03, SCP11), returning an opaque `session_id`. `gpshell3_close_session` closes the channel and zeroizes keys in memory.
-- **Destructive Mutation Protection**: State-modifying operations (`install`, `delete`, `put-key`, `update-registry`, `apdu`, etc.) require explicit human confirmation via MCP Elicitation before touching the card.
+- **Explicit Session Management**: `gpshell3_open_session` initiates PC/SC communication and optional mutual authentication (SCP01, SCP02, SCP03, SCP04, SCP11a), returning an opaque `session_id`. `gpshell3_close_session` closes the channel and zeroizes keys in memory.
+- The server annotates state-changing tools. Clients must obtain operator approval before issuing these calls.
 - **Sensitive Data Redaction**: Cryptographic keys and PINs are never leaked into tool outputs, error responses, or logs.
 
 ### MacOS
