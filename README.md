@@ -208,7 +208,7 @@ after lifecycle changes, re-authenticate via gpshell3_open_session.
 ## Available Tools & Safety Architecture
 
 - **Session Management**:
-  - `gpshell3_open_session`: Connects to a PC/SC reader, selects the ISD, and optionally performs mutual authentication (SCP01, SCP02, SCP03, SCP11), returning an opaque `session_id`.
+  - `gpshell3_open_session`: Connects to a PC/SC reader, selects the ISD, and optionally performs mutual authentication (SCP01, SCP02, SCP03, SCP04, SCP11a), returning an opaque `sessionId`.
   - `gpshell3_close_session`: Closes the card channel and securely wipes cryptographic keys from process memory.
 - **Card Inspection (Read-Only)**:
   - `gpshell3_list_readers`, `gpshell3_list_apps`, `gpshell3_list_keys`, `gpshell3_cplc`, `gpshell3_card_data`, `gpshell3_card_info`, `gpshell3_card_cap`, `gpshell3_card_resources`, etc.
@@ -216,7 +216,7 @@ after lifecycle changes, re-authenticate via gpshell3_open_session.
   - `gpshell3_install`, `gpshell3_delete`, `gpshell3_put_key`, `gpshell3_update_registry`, `gpshell3_move`, `gpshell3_apdu`, etc.
 - **Safety Safeguards**:
   - The server annotates state-changing tools. Clients must obtain operator approval before issuing these calls.
-  - Raw cryptographic keys and PINs are strictly redacted from MCP results, error envelopes, and diagnostics.
+  - Keep host-side MCP transcripts and GlobalPlatform debug logs private. Disable tracing when working with credentials.
 
 # Support and Consulting
 
@@ -268,7 +268,7 @@ If the signature is BAD → do not use the files.
 
 You should see also something like:
 
-gpshell-3.0.0-static.deb: OK
+gpshell-3.1.0-static.deb: OK
 
 # The Library And SDK
 

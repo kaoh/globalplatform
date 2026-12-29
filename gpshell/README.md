@@ -37,6 +37,8 @@ Existing solution like [pcsc-relay](https://frankmorgner.github.io/vsmartcard/pc
 
 ## GPShell 3+
 
+The [J3R452 contact release test](examples/gpshell3/README.md#j3r452-contact-release-test) runs installation, ECC DAP and delegated management in one invocation. SCP04 is tested with simulated card responses.
+
 Several quick demo videos showcasing the most useful features in action:
 
 [![Demo Video](./demo/screencast.png)](https://youtu.be/MtZoTkrB41I)
@@ -90,7 +92,7 @@ graph TD
 | `gpshell3.c` | CLI entry point. Parses global command-line options (`--output`, `--mcp`, `--reader`, `--sd`, `--sec`, keys), initializes registry/session, and routes execution to CLI command handlers or starts the MCP STDIO server. |
 | `gpshell3_registry.h`, `gpshell3_registry.c` | Central Command Registry. Serves as single source of truth for command metadata, CLI option mapping, MCP tool naming (`gpshell3_<cmd>`), JSON input/output schemas for LLMs, and risk level (`is_destructive`, `requires_session`). |
 | `gpshell3_commands.h`, `gpshell3_commands.c` | Reusable command execution logic for all 45 smart card and offline operations (query, mutation, key management, receipt/token verification), supporting both CLI argument lists and structured cJSON arguments. |
-| `gpshell3_session.h`, `gpshell3_session.c` | Smart card session controller. Encapsulates PC/SC connection handles, ISD selection, mutual authentication (SCP01, SCP02, SCP03, SCP04, SCP11), explicit MCP session tokens (`session_id`), and cryptographic memory zeroization upon close. |
+| `gpshell3_session.h`, `gpshell3_session.c` | Smart card session controller. Encapsulates PC/SC connection handles, ISD selection, mutual authentication (SCP01, SCP02, SCP03, SCP04, SCP11a), explicit MCP session tokens (`sessionId`), and cryptographic memory zeroization upon close. |
 | `gpshell3_output.h`, `gpshell3_output.c` | Generic dual-format presentation & error reporting engine. Emits formatted text in default CLI mode or structured JSON envelopes in `--output json` and MCP modes (`gpshell3_output_ctx_t`, `gpshell3_report_error`, `gpshell3_report_opgp_error`). |
 | `gpshell3_mcp.h`, `gpshell3_mcp.c` | Native Model Context Protocol (MCP) JSON-RPC 2.0 server over STDIO. Handles `initialize`, `ping`, `tools/list`, `tools/call`, tool risk annotations, and sensitive credential redaction. |
 | `cJSON.h`, `cJSON.c` | Embedded, zero-dependency ANSI C JSON parser and AST serializer. |
@@ -213,9 +215,9 @@ after lifecycle changes, re-authenticate via gpshell3_open_session.
 
 #### Session and Operator Approval
 
-- **Explicit Session Management**: `gpshell3_open_session` initiates PC/SC communication and optional mutual authentication (SCP01, SCP02, SCP03, SCP04, SCP11a), returning an opaque `session_id`. `gpshell3_close_session` closes the channel and zeroizes keys in memory.
+- **Explicit Session Management**: `gpshell3_open_session` initiates PC/SC communication and optional mutual authentication (SCP01, SCP02, SCP03, SCP04, SCP11a), returning an opaque `sessionId`. `gpshell3_close_session` closes the channel and zeroizes keys in memory.
 - The server annotates state-changing tools. Clients must obtain operator approval before issuing these calls.
-- **Sensitive Data Redaction**: Cryptographic keys and PINs are never leaked into tool outputs, error responses, or logs.
+- Keep host-side MCP transcripts and GlobalPlatform debug logs private. Disable tracing when working with credentials.
 
 ### MacOS
 

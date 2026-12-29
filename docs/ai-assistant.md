@@ -344,7 +344,7 @@ permalink: /ai-assistant/
       examples: {
         label: 'GPShell3 examples',
         url: 'https://github.com/kaoh/globalplatform/blob/master/gpshell/examples/gpshell3/README.md',
-        note: 'Real-card example prerequisites and operation safety notes.'
+        note: 'Examples and the contact-only J3R452 lifecycle, ECC DAP and delegated-management checks.'
       },
       readme: {
         label: 'Project README',
@@ -397,7 +397,7 @@ permalink: /ai-assistant/
     };
 
     var taskInstructions = {
-      gpshell3: 'Focus on the documented GPShell3 command line. Cover any supported GPShell3 workflow that is relevant, including secure channels, CAP lifecycle, DAP, delegated management, keys, Security Domains, personalization, raw APDUs, and PC/SC readers.',
+      gpshell3: 'Use the documented GPShell3 CLI and native MCP tools. Cover any supported GPShell3 workflow that is relevant, including secure channels, CAP lifecycle, DAP, delegated management, keys, Security Domains, personalization, raw APDUs, and PC/SC readers.',
       install: 'Focus on the target operating system, supported installation channel, dependencies, PC/SC service/reader setup, and verification steps.',
       api: 'Focus on supported C APIs and CMake package integration. Provide a small complete code example only after identifying the needed API and platform assumptions.',
       pcsc: 'Focus on diagnosis of reader discovery, the operating-system PC/SC service/library, the GlobalPlatform connection plugin, and the distinction between them.',

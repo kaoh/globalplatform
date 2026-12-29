@@ -15,7 +15,7 @@
     {
       "guid": "globalplatform",
       "name": "globalplatform",
-      "description": "GlobalPlatform is a C library and command-line tooling for managing GlobalPlatform smart cards. Version 3.0.0 provides GPShell3, SCP01/SCP02/SCP03/SCP11a secure-channel support, delegated management, DAP, receipt verification, and PC/SC connectivity.",
+      "description": "GlobalPlatform is a C library and command-line tooling for managing GlobalPlatform smart cards. GPShell3 provides CLI, JSON and MCP interfaces. The library supports SCP01/SCP02/SCP03/SCP04/SCP11a, delegated management, DAP, receipt verification, and PC/SC connectivity.",
       "webpageUrl": {
         "url": "https://kaoh.github.io/globalplatform",
         "wellKnown": "https://kaoh.github.io/globalplatform/.well-known/funding-manifest-urls"

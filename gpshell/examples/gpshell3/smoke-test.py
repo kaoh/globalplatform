@@ -28,8 +28,11 @@ class Client:
     def __init__(self, binary, directory):
         self.binary = binary
         self.directory = directory
+        self.environment = os.environ.copy()
+        self.environment.pop("GLOBALPLATFORM_DEBUG", None)
+        self.environment.pop("GLOBALPLATFORM_LOGFILE", None)
         self.process = subprocess.Popen(
-            [binary, "--mcp"], cwd=directory, stdin=subprocess.PIPE,
+            [binary, "--mcp"], cwd=directory, env=self.environment, stdin=subprocess.PIPE,
             stdout=subprocess.PIPE, text=True, encoding="utf-8")
         self.sequence = 0
 
@@ -52,7 +55,7 @@ class Client:
 
     def offline(self, *args):
         result = subprocess.run([self.binary, *args], cwd=self.directory, check=True,
-                                capture_output=True, text=True).stdout.strip()
+                                capture_output=True, text=True, env=self.environment).stdout.strip()
         if not re.fullmatch(r"(?:[\da-fA-F]{2})+", result):
             raise CardError(f"Invalid output from {args[0]}")
         return result
