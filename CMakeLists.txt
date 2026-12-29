@@ -18,7 +18,7 @@ endif()
 option(INTEGRATION_TESTING "Enable integration tests requiring a real test card" OFF)
 option(TOOLS "Build gpshell tools" ON)
 option(BUILD_SHARED_LIBS "Build shared library variants" ON)
-option(BUILD_STATIC_LIBS "Build static library variants" ON)
+option(BUILD_STATIC_LIBS "Build static library variants" ${UNIX})
 option(STATIC "Build static variants only" OFF)
 
 IF(TESTING)

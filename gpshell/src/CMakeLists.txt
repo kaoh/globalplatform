@@ -94,13 +94,7 @@ if(GLOBALPLATFORM_BUILD_SHARED)
 endif()
 
 # Optional static gpshell that embeds GlobalPlatform and PC/SC plugin
-option(GPSHELL_BUILD_STATIC "Build a statically linked gpshell with built-in PC/SC plugin" ON)
-if(STATIC)
-  set(GPSHELL_BUILD_STATIC ON CACHE BOOL "Build a statically linked gpshell with built-in PC/SC plugin" FORCE)
-else()
-  set(GPSHELL_BUILD_STATIC OFF CACHE BOOL "Build a statically linked gpshell with built-in PC/SC plugin" FORCE)
-endif()
-if(GPSHELL_BUILD_STATIC)
+if(NOT GLOBALPLATFORM_BUILD_SHARED)
   add_executable(gpshellStatic ${SOURCES})
   add_executable(gpshell3Static ${SOURCES3})
   set_target_properties(gpshellStatic PROPERTIES OUTPUT_NAME "gpshell")
@@ -338,45 +332,23 @@ if(GPSHELL_BUILD_MAN_PAGE)
     @ONLY
   )
 
-  if(_active_man_converter STREQUAL "PANDOC")
-    add_custom_command(
-      OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/gpshell.1
-      COMMAND ${PANDOC_EXECUTABLE} --standalone --to man -o ${CMAKE_CURRENT_BINARY_DIR}/gpshell.1 ${CMAKE_CURRENT_BINARY_DIR}/gpshell.1.md
-      DEPENDS ${CMAKE_CURRENT_BINARY_DIR}/gpshell.1.md
-      COMMENT "Creating gpshell man page using pandoc ..."
-    )
-
-    add_custom_command(
-      OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/gpshell3.1
-      COMMAND ${PANDOC_EXECUTABLE} --standalone --to man -o ${CMAKE_CURRENT_BINARY_DIR}/gpshell3.1 ${CMAKE_CURRENT_BINARY_DIR}/gpshell3.1.md
-      DEPENDS ${CMAKE_CURRENT_BINARY_DIR}/gpshell3.1.md
-      COMMENT "Creating gpshell3 man page using pandoc ..."
-    )
-  elseif(_active_man_converter STREQUAL "KRAMDOWN")
-    find_program(SH_EXECUTABLE sh)
-    if(NOT SH_EXECUTABLE)
-      set(SH_EXECUTABLE sh)
+  foreach(page gpshell gpshell3)
+    set(man_output "${CMAKE_CURRENT_BINARY_DIR}/${page}.1")
+    if(_active_man_converter STREQUAL "PANDOC")
+      add_custom_command(OUTPUT "${man_output}"
+        COMMAND "${PANDOC_EXECUTABLE}" --standalone --to man -o "${man_output}" "${man_output}.md"
+        DEPENDS "${man_output}.md" VERBATIM)
+    else()
+      add_custom_command(OUTPUT "${man_output}"
+        COMMAND "${CMAKE_COMMAND}" "-DKRAMDOWN=${KRAMDOWN_EXECUTABLE}"
+          "-DOUTPUT=${man_output}" -P "${CMAKE_CURRENT_SOURCE_DIR}/KramdownMan.cmake"
+        DEPENDS "${man_output}.md" "${CMAKE_CURRENT_SOURCE_DIR}/KramdownMan.cmake" VERBATIM)
     endif()
+  endforeach()
 
-    add_custom_command(
-      OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/gpshell.1
-      COMMAND ${SH_EXECUTABLE} -c "${KRAMDOWN_EXECUTABLE} -o man '${CMAKE_CURRENT_BINARY_DIR}/gpshell.1.md' > '${CMAKE_CURRENT_BINARY_DIR}/gpshell.1'"
-      DEPENDS ${CMAKE_CURRENT_BINARY_DIR}/gpshell.1.md
-      COMMENT "Creating gpshell man page using kramdown ..."
-      VERBATIM
-    )
-
-    add_custom_command(
-      OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/gpshell3.1
-      COMMAND ${SH_EXECUTABLE} -c "${KRAMDOWN_EXECUTABLE} -o man '${CMAKE_CURRENT_BINARY_DIR}/gpshell3.1.md' > '${CMAKE_CURRENT_BINARY_DIR}/gpshell3.1'"
-      DEPENDS ${CMAKE_CURRENT_BINARY_DIR}/gpshell3.1.md
-      COMMENT "Creating gpshell3 man page using kramdown ..."
-      VERBATIM
-    )
-  endif()
-
-  add_custom_target(gpshell_manpage ALL DEPENDS ${CMAKE_CURRENT_BINARY_DIR}/gpshell.1 ${CMAKE_CURRENT_BINARY_DIR}/gpshell3.1)
-  add_custom_target(gpshell3_manpage ALL DEPENDS ${CMAKE_CURRENT_BINARY_DIR}/gpshell3.1)
+  add_custom_target(gpshell3_manpage DEPENDS ${CMAKE_CURRENT_BINARY_DIR}/gpshell3.1)
+  add_custom_target(gpshell_manpage ALL DEPENDS ${CMAKE_CURRENT_BINARY_DIR}/gpshell.1)
+  add_dependencies(gpshell_manpage gpshell3_manpage)
 
   file(TO_NATIVE_PATH ${CMAKE_CURRENT_BINARY_DIR}/gpshell.1 native_filepath)
   file(TO_NATIVE_PATH ${CMAKE_CURRENT_BINARY_DIR}/gpshell3.1 native_filepath3)
