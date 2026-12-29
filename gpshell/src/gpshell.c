@@ -586,7 +586,8 @@ static void displayLoadFilesAndModulesGp211(GP211_EXECUTABLE_MODULES_DATA *execu
         lifeCycleState = lifeCycleToString(executables[i].lifeCycleState, GP211_STATUS_LOAD_FILES_AND_EXECUTABLE_MODULES);
         _tprintf(format, aidStr, lifeCycleState, versionStr, EMPTY_STRING, sdAidStr);
         _tprintf(format, aidStr, lifeCycleState, versionStr, EMPTY_STRING, EMPTY_STRING);
-        for (j=0; j<executables[i].numExecutableModules; j++) {
+        for (j=0; j<executables[i].numExecutableModules &&
+                j<(int)(sizeof(executables[i].executableModules)/sizeof(executables[i].executableModules[0])); j++) {
             convertByteArrayToString(executables[i].executableModules[j].AID, executables[i].executableModules[j].AIDLength, sizeof(moduleAidStr) / sizeof(TCHAR), moduleAidStr);
             _tprintf(format, EMPTY_STRING, EMPTY_STRING, EMPTY_STRING, moduleAidStr, EMPTY_STRING);
         }
@@ -1570,7 +1571,7 @@ static int handleCommands(FILE *fd)
             else if (_tcscmp(token, _T("install")) == 0)
             {
                 // One step install
-                OPGP_LOAD_FILE_PARAMETERS loadFileParams;
+                OPGP_LOAD_FILE_PARAMETERS loadFileParams = {0};
                 DWORD receiptDataAvailable = 0;
                 DWORD receiptDataLen = 0;
                 rv = handleOptions(&optionStr);
@@ -1714,7 +1715,7 @@ static int handleCommands(FILE *fd)
                     }
                     else
                     {
-                        for (i = 0; loadFileParams.appletAIDs[i].AIDLength; i++)
+                        for (i = 0; i < loadFileParams.numAppletAIDs; i++)
                         {
                             status = OP201_install_for_install_and_make_selectable(
                                 cardContext, cardInfo, &securityInfo201,
@@ -1781,7 +1782,7 @@ static int handleCommands(FILE *fd)
                     }
                     else
                     {
-                        for (i = 0; loadFileParams.appletAIDs[i].AIDLength; i++)
+                        for (i = 0; i < loadFileParams.numAppletAIDs; i++)
                         {
                             status = GP211_install_for_install_and_make_selectable(
                                 cardContext, cardInfo, &securityInfo211,
@@ -1986,7 +1987,7 @@ static int handleCommands(FILE *fd)
                     }
                     else if (optionStr.keyDerivation == OPGP_DERIVATION_METHOD_VISA2) {
                         optionStr.APDULen = APDU_COMMAND_LEN;
-                        OP201_get_data(cardContext, cardInfo, &securityInfo201, (PBYTE)OP201_GET_DATA_CARD_MANAGER_AID, optionStr.APDU, &(optionStr.APDULen));
+                        status = OP201_get_data(cardContext, cardInfo, &securityInfo201, (PBYTE)OP201_GET_DATA_CARD_MANAGER_AID, optionStr.APDU, &(optionStr.APDULen));
                         if (OPGP_ERROR_CHECK(status))
                         {
                             _tprintf (_T("VISA2_derive_keys() returns 0x%08X (%s)\n"),
@@ -2035,7 +2036,7 @@ static int handleCommands(FILE *fd)
                     }
                     else if (optionStr.keyDerivation == OPGP_DERIVATION_METHOD_VISA2) {
                         optionStr.APDULen = APDU_COMMAND_LEN;
-                        GP211_get_data(cardContext, cardInfo, &securityInfo211, (PBYTE)GP211_GET_DATA_ISSUER_SECURITY_DOMAIN_AID, optionStr.APDU, &(optionStr.APDULen));
+                        status = GP211_get_data(cardContext, cardInfo, &securityInfo211, (PBYTE)GP211_GET_DATA_ISSUER_SECURITY_DOMAIN_AID, optionStr.APDU, &(optionStr.APDULen));
                         if (OPGP_ERROR_CHECK(status))
                         {
                             _tprintf (_T("VISA2_derive_keys() returns 0x%08X (%s)\n"),
@@ -2216,8 +2217,8 @@ static int handleCommands(FILE *fd)
                 }
                 else if (platform_mode == PLATFORM_MODE_GP_211)
                 {
-                    GP211_APPLICATION_DATA appData[NUM_APPLICATIONS];
-                    GP211_EXECUTABLE_MODULES_DATA execData[NUM_APPLICATIONS];
+                    GP211_APPLICATION_DATA appData[NUM_APPLICATIONS] = {0};
+                    GP211_EXECUTABLE_MODULES_DATA execData[NUM_APPLICATIONS] = {0};
                     status = GP211_get_status(cardContext, cardInfo, &securityInfo211,
                                           optionStr.element,
                                           optionStr.format,

@@ -2908,7 +2908,7 @@ static int cmd_install(OPGP_CARD_CONTEXT ctx, OPGP_CARD_INFO info, GP211_SECURIT
             return -1;
         }
         int i = 0; int did_any = 0;
-        while (lfp.appletAIDs[i].AIDLength) {
+        while (i < lfp.numAppletAIDs) {
             did_any = 1;
             PBYTE aid = (PBYTE)lfp.appletAIDs[i].AID;
             DWORD aidLen = lfp.appletAIDs[i].AIDLength;
