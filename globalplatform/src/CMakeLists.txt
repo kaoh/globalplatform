@@ -160,7 +160,8 @@ if(GP_BUILD_SHARED)
   TARGET_LINK_LIBRARIES(globalplatform PRIVATE ${LIBRARIES})
 endif()
 if(GP_BUILD_STATIC)
-  TARGET_LINK_LIBRARIES(globalplatformStatic PUBLIC ${LIBRARIES})
+  TARGET_LINK_LIBRARIES(globalplatformStatic PUBLIC ${LIBRARIES}
+    $<BUILD_INTERFACE:gppcscconnectionpluginStatic>)
 endif()
 
 IF(WINDDK_DIR)
