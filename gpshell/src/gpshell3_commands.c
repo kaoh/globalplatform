@@ -162,6 +162,17 @@ static int parse_byte_option(const char *text, BYTE *out) {
     return 0;
 }
 
+static char *pem_password_separator(char *spec) {
+#ifdef _WIN32
+    /* The colon in an absolute drive path is part of the filename. */
+    if (isalpha((unsigned char)spec[0]) && spec[1] == ':' &&
+            (spec[2] == '/' || spec[2] == '\\')) {
+        spec += 2;
+    }
+#endif
+    return strchr(spec, ':');
+}
+
 static int hex_to_bytes(const char *hex, unsigned char *out, size_t *outlen) {
     size_t len = strlen(hex), i = 0, j = 0;
     if (len % 2 != 0) return -1;
@@ -1332,7 +1343,7 @@ static int parse_receipt_verify_key(const char *cmd, const char *typeOpt, const 
         out->receiptKeyType = (strcmp(type, "rsa") == 0) ? GP211_KEY_TYPE_RSA : GP211_KEY_TYPE_ECC;
         strncpy(pemCopy, pemSpec, sizeof(pemCopy) - 1);
         pemCopy[sizeof(pemCopy) - 1] = '\0';
-        sep = strchr(pemCopy, ':');
+        sep = pem_password_separator(pemCopy);
         if (sep) {
             *sep = '\0';
             strncpy(out->passPhrase, sep + 1, sizeof(out->passPhrase) - 1);
@@ -3549,7 +3560,7 @@ static int cmd_put_key(OPGP_CARD_CONTEXT ctx, OPGP_CARD_INFO info, GP211_SECURIT
         else if ((strcmp(argv[i], "--new-kv")==0 || strcmp(argv[i], "--new-key-set-version")==0) && i+1<argc) { newSetVer=(BYTE)parse_int(argv[++i]); newKvSet=1; }
         else if ((strcmp(argv[i], "--type")==0 || strcmp(argv[i], "--key-type")==0) && i+1<argc) type=argv[++i];
         else if (strcmp(argv[i], "--key")==0 && i+1<argc) hexkey=argv[++i];
-        else if (strcmp(argv[i], "--pem")==0 && i+1<argc) { pem=argv[++i]; char *c=strchr((char*)pem, ':'); if (c){ *c='\0'; pass=c+1; } }
+        else if (strcmp(argv[i], "--pem")==0 && i+1<argc) { pem=argv[++i]; char *c=pem_password_separator((char *)pem); if (c){ *c='\0'; pass=c+1; } }
         else if ((strcmp(argv[i], "--ecc-curve")==0 || strcmp(argv[i], "--ecc-params")==0) && i+1<argc) eccCurve=argv[++i];
     }
     if (!kvSet) { fprintf(stderr, "put-key: missing --kv <ver>\n"); return -1; }
@@ -3867,7 +3878,7 @@ static int cmd_put_dm_token(OPGP_CARD_CONTEXT ctx, OPGP_CARD_INFO info, GP211_SE
         }
         else if (!pem) {
             pem = argv[i];
-            char *c = strchr((char*)pem, ':');
+            char *c = pem_password_separator((char *)pem);
             if (c) {
                 *c = '\0';
                 pass = c + 1;
@@ -4001,7 +4012,7 @@ static int cmd_put_dap_key(OPGP_CARD_CONTEXT ctx, OPGP_CARD_INFO info, GP211_SEC
 
     if (keyType == GP211_KEY_TYPE_ECC || keyType == GP211_KEY_TYPE_RSA) {
         const char *pem = keyValue;
-        char *c = strchr((char *)pem, ':');
+        char *c = pem_password_separator((char *)pem);
         if (c) {
             *c = '\0';
             pass = c + 1;
@@ -4389,7 +4400,7 @@ static int cmd_sign_dap(const char *dap_type, int argc, char **argv) {
         unsigned char hash[64]; size_t hashlen=sizeof(hash);
         unsigned char signature[512]; DWORD signatureLen = sizeof(signature);
         if (hex_to_bytes(hash_hex, hash, &hashlen)!=0) { fprintf(stderr, "Invalid hash hex\n"); return -1; }
-        char pemcopy[512]; strncpy(pemcopy, pem, sizeof(pemcopy)-1); pemcopy[sizeof(pemcopy)-1]='\0'; char *pass=""; char *c=strchr(pemcopy,':'); if (c){*c='\0'; pass=c+1;}
+        char pemcopy[512]; strncpy(pemcopy, pem, sizeof(pemcopy)-1); pemcopy[sizeof(pemcopy)-1]='\0'; char *pass=""; char *c=pem_password_separator(pemcopy); if (c){*c='\0'; pass=c+1;}
         TCHAR pem_t[MAX_PATH_BUF];
         OPGP_STRING pem_opgp = NULL;
         if (to_opgp_string(pemcopy, pem_t, ARRAY_SIZE(pem_t)) != 0) {
@@ -4414,7 +4425,7 @@ static int cmd_sign_dap(const char *dap_type, int argc, char **argv) {
         unsigned char hash[64]; size_t hashlen=sizeof(hash);
         unsigned char signature[512]; DWORD signatureLen = sizeof(signature);
         if (hex_to_bytes(hash_hex, hash, &hashlen)!=0) { fprintf(stderr, "Invalid hash hex\n"); return -1; }
-        char pemcopy[512]; strncpy(pemcopy, pem, sizeof(pemcopy)-1); pemcopy[sizeof(pemcopy)-1]='\0'; char *pass=""; char *c=strchr(pemcopy,':'); if (c){*c='\0'; pass=c+1;}
+        char pemcopy[512]; strncpy(pemcopy, pem, sizeof(pemcopy)-1); pemcopy[sizeof(pemcopy)-1]='\0'; char *pass=""; char *c=pem_password_separator(pemcopy); if (c){*c='\0'; pass=c+1;}
         TCHAR pem_t[MAX_PATH_BUF];
         OPGP_STRING pem_opgp = NULL;
         if (to_opgp_string(pemcopy, pem_t, ARRAY_SIZE(pem_t)) != 0) {
@@ -4545,7 +4556,7 @@ static int cmd_sign_load_token(int argc, char **argv) {
     OPGP_STRING pem_opgp = NULL;
     strncpy(pemcopy, pem_arg, sizeof(pemcopy) - 1);
     pemcopy[sizeof(pemcopy) - 1] = '\0';
-    sep = strchr(pemcopy, ':');
+    sep = pem_password_separator(pemcopy);
     if (sep != NULL) {
         *sep = '\0';
         pass = sep + 1;
@@ -4690,7 +4701,7 @@ static int cmd_gp211_calculate_install_token(int argc, char **argv) {
     OPGP_STRING pem_opgp = NULL;
     strncpy(pemcopy, pem_arg, sizeof(pemcopy) - 1);
     pemcopy[sizeof(pemcopy) - 1] = '\0';
-    sep = strchr(pemcopy, ':');
+    sep = pem_password_separator(pemcopy);
     if (sep != NULL) {
         *sep = '\0';
         pass = sep + 1;
@@ -4766,7 +4777,7 @@ static int cmd_gp211_calculate_extradition_token(int argc, char **argv) {
     OPGP_STRING pem_opgp = NULL;
     strncpy(pemcopy, pem_arg, sizeof(pemcopy) - 1);
     pemcopy[sizeof(pemcopy) - 1] = '\0';
-    sep = strchr(pemcopy, ':');
+    sep = pem_password_separator(pemcopy);
     if (sep != NULL) {
         *sep = '\0';
         pass = sep + 1;
@@ -4854,7 +4865,7 @@ static int cmd_gp211_calculate_update_registry_token(int argc, char **argv) {
     OPGP_STRING pem_opgp = NULL;
     strncpy(pemcopy, pem_arg, sizeof(pemcopy) - 1);
     pemcopy[sizeof(pemcopy) - 1] = '\0';
-    sep = strchr(pemcopy, ':');
+    sep = pem_password_separator(pemcopy);
     if (sep != NULL) {
         *sep = '\0';
         pass = sep + 1;
@@ -4918,7 +4929,7 @@ static int cmd_gp211_calculate_delete_token(int argc, char **argv) {
     OPGP_STRING pem_opgp = NULL;
     strncpy(pemcopy, pem_arg, sizeof(pemcopy) - 1);
     pemcopy[sizeof(pemcopy) - 1] = '\0';
-    sep = strchr(pemcopy, ':');
+    sep = pem_password_separator(pemcopy);
     if (sep != NULL) {
         *sep = '\0';
         pass = sep + 1;

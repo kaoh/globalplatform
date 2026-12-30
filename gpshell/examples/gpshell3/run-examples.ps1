@@ -7,13 +7,20 @@ $packageAid = 'D0D1D2D3D4D501'
 $appAid = 'D0D1D2D3D4D50101'
 $domainAid = 'D4D4D4D4D4010101'
 $cap = Join-Path $PSScriptRoot 'helloworld.cap'
-$publicPem = Join-Path $PSScriptRoot 'ecc_public_key_test.pem'
-$privatePem = Join-Path $PSScriptRoot 'ecc_private_key_test.pem'
+$publicPem = 'ecc_public_key_test.pem'
+$privatePem = 'ecc_private_key_test.pem'
 $binary = Join-Path $PSScriptRoot '../../../bin/gpshell3.exe'
 
 function Invoke-Gpshell([string[]]$Arguments) {
     $output = & $binary @Arguments
-    if ($LASTEXITCODE -ne 0) { throw "gpshell3 failed (exit $LASTEXITCODE). Stopping." }
+    if ($LASTEXITCODE -ne 0) {
+        # Only report command names; arguments can contain keys.
+        $operation = $Arguments | Where-Object { $_ -in 'inspect-card','list-apps','list-keys',
+            'install','install-sd','put-auth','put-dap-key','put-dm-token','put-dm-receipt',
+            'hash','sign-dap','sign-load-token','sign-install-token','delete','del-key','apdu' } |
+            Select-Object -First 1
+        throw "gpshell3 $operation failed (exit $LASTEXITCODE). Stopping."
+    }
     $output -join "`n"
 }
 
@@ -121,7 +128,11 @@ function Invoke-Example([string]$Flow) {
         '728ea21d93b4306c29b779c033a1081659ed0e69eeb1077de80481d8f9652d97') { throw 'Unexpected HelloWorld CAP.' }
 
     $domainSession = @('--sd',$domainAid,'--kv','1','--key','404142434445464748494A4B4C4D4E40')
+    if ($Flow -ne 'install') { $hash = Get-HexResult @('hash','--sha256',$cap) }
+    if ($Flow -eq 'dap') { $sig = Get-HexResult @('sign-dap','ecc',$hash,$privatePem) }
     if ($Flow -eq 'dm') {
+        $load = Get-HexResult @('sign-load-token',$cap,$domainAid,$hash,$privatePem)
+        $token = Get-HexResult @('sign-install-token',$packageAid,$appAid,$appAid,$privatePem)
         Send-Card @('put-dm-token','--kv','0','--new-kv','0x70','--token-type','ecc',$publicPem)
         Send-Card @('put-dm-receipt','--kv','0','--new-kv','0x71','--receipt-type','aes',
                     '101112131415161718191A1B1C1D1E1F202122232425262728292A2B2C2D2E2F')
@@ -132,19 +143,15 @@ function Invoke-Example([string]$Flow) {
                     '--priv',$priv,'--extradition-here','isd','--delete-here','isd','--extradition-away','isd',$domainAid)
         Send-Card @('--sd',$domainAid,'--scp','3','--sec','mac','put-auth','--kv','0','--new-kv','1',
                     '--type','aes','--key',$domainSession[-1])
-        $hash = Get-HexResult @('hash','--sha256',$cap)
     }
     switch ($Flow) {
         'install' { Send-Card @('install',$cap) }
         'dap' {
             Send-Card ($domainSession + @('put-dap-key','--kv','0','--new-kv','0x73','--key-type','ecc',$publicPem))
-            $sig = Get-HexResult @('sign-dap','ecc',$hash,$privatePem)
             Send-Card @('install','--load-only','--hash',$hash,'--dap',$sig,'--dap-sd',$domainAid,$cap)
             Send-Card @('install','--install-only','--load-file',$packageAid,'--module',$appAid,'--applet',$appAid)
         }
         'dm' {
-            $load = Get-HexResult @('sign-load-token',$cap,$domainAid,$hash,$privatePem)
-            $token = Get-HexResult @('sign-install-token',$packageAid,$appAid,$appAid,$privatePem)
             Send-Card ($domainSession + @('install','--hash',$hash,'--load-token',$load,'--install-token',$token,$cap))
         }
     }
@@ -197,5 +204,7 @@ function Start-Examples {
 
 if ($MyInvocation.InvocationName -ne '.') {
     if ($Help) { Write-Output 'Usage: run-examples.bat [-Reader "contact reader"]'; exit 0 }
+    Push-Location -LiteralPath $PSScriptRoot
     try { Start-Examples } catch { [Console]::Error.WriteLine($_.Exception.Message); exit 1 }
+    finally { Pop-Location }
 }
