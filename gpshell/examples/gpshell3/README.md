@@ -31,7 +31,13 @@ py -3 .\doc\examples\gpshell3\smoke-test.py --binary .\bin\gpshell3.exe --scp 03
 Use a writable working directory for the cleanup journal. Check the detected
 reader and key version before authentication, then inspect the displayed
 inventory before typing RUN.
-Declare any known factory application individually with `--factory-app AID`.
+The authenticated registry and ISD key metadata become the protected baseline,
+including existing applications, load files, modules and Security Domains.
+The test refuses collisions with its reserved identifiers. Cleanup only deletes
+confirmed test additions whose metadata matches the journal. An unexpected
+inventory change stops cleanup before another deletion. An interrupted or
+partially successful operation without a confirmed creation can require manual
+review; keep the journal and retain exclusive use of the card.
 The default sequence installs and removes HelloWorld, verifies ECC DAP loading,
 and uses ECC delegated-management tokens. Each phase ends with a fresh ISD
 authentication and a comparison against the original registry and key metadata.

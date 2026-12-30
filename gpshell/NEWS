@@ -1,6 +1,7 @@
 GPShell 3.1.0
 
 * Detect the reader, ISD and matching SCP03 key-set version in the J3R452 hardware test.
+* Preserve the authenticated starting inventory and restrict cleanup to confirmed test objects.
 
 * Add SCP04 authentication, secure messaging and key provisioning, tested with simulated card responses.
 * Add GPShell3 MCP tools over stdio and JSON CLI output.

@@ -135,15 +135,39 @@ def inventory(client):
     return groups
 
 
-def validate_baseline(state, factory_apps):
+def validate_baseline(state):
     aids = set(state["applications"]) | set(state["loadFiles"]) | set(state["securityDomains"])
     for entry in state["loadFiles"].values():
         aids.update(aid.upper() for aid in entry.get("executableModules", []))
     versions = {key["keySetVersion"] for key in state["keys"]}
     if aids.intersection((APP, PACKAGE, SD)) or versions.intersection((0x70, 0x71)):
         raise CardError("Test AID or ISD key version is already present")
-    if set(state["applications"]) - factory_apps:
-        raise CardError("Unexpected application in factory inventory")
+
+
+def test_entry(state, item):
+    if item in (0x70, 0x71):
+        return [key for key in state["keys"] if key["keySetVersion"] == item and key["keyIndex"] == 1]
+    group = "loadFiles" if item == PACKAGE else "applications"
+    return state[group].get(item)
+
+
+def check_cleanup_inventory(state, baseline, created):
+    # Compare everything except additions from confirmed successful test operations.
+    for group, allowed in (("applications", (APP, SD)), ("loadFiles", (PACKAGE,)),
+                           ("securityDomains", (SD,))):
+        original = {aid: entry for aid, entry in state[group].items()
+                    if aid not in allowed or aid not in created}
+        if original != baseline[group]:
+            raise CardError(f"Unexpected {group} change; stopping before deletion")
+    package = state["loadFiles"].get(PACKAGE)
+    if package is not None and package.get("executableModules") != [APP]:
+        raise CardError("Unexpected test package modules; stopping before deletion")
+    original_keys = [key for key in state["keys"]
+                     if key["keySetVersion"] not in (0x70, 0x71)
+                     or key["keySetVersion"] not in created or key["keyIndex"] != 1]
+    if original_keys != baseline["keys"]:
+        raise CardError("Unexpected key inventory change; stopping before deletion")
+
 
 
 class Run:
@@ -180,27 +204,63 @@ class Run:
         self.record["pending"].extend(items)
         self.save()
 
-    def cleanup(self):
+    def create(self, items, command, **args):
+        self.claim(*items)
+        self.client.call(command, **args)
         self.open()
         state = inventory(self.client)
-        pending = set(self.record["pending"])
-        # Instance before load file, domain after its content.
-        for aid in (APP, PACKAGE, SD):
-            if aid in pending and any(aid in state[group] for group in
-                                      ("applications", "loadFiles", "securityDomains")):
-                self.client.call("delete", aid=aid)
-                self.open()
-                state = inventory(self.client)
-        for version in (0x70, 0x71):
-            if version in pending and any(k["keySetVersion"] == version for k in state["keys"]):
-                self.client.call("del_key", keySetVersion=version)
+        entries = {str(item): test_entry(state, item) for item in items}
+        if not all(entries.values()):
+            raise CardError("Cannot verify newly created test entries")
+        self.record["entries"].update(entries)
+        self.record["created"].extend(items)
+        self.save()
+
+    def cleanup(self):
+        baseline = self.record["baseline"]
+        validate_baseline(baseline)
+        # Older journals record intentions only. They cannot establish ownership.
+        created = set(self.record.get("created", []))
+        if not created.issubset(self.record["pending"]):
+            raise CardError("Inconsistent cleanup journal")
         self.open()
-        if inventory(self.client) != self.record["baseline"]:
+        state = inventory(self.client)
+        for item in (APP, PACKAGE, SD, 0x70, 0x71):
+            check_cleanup_inventory(state, baseline, created)
+            for owned in created:
+                entry = test_entry(state, owned)
+                if entry and entry != self.record.get("entries", {}).get(str(owned)):
+                    raise CardError("Test entry no longer matches journal; stopping before deletion")
+            if item not in created:
+                continue
+            if not test_entry(state, item):
+                if item in state["securityDomains"]:
+                    raise CardError("Cannot verify test domain instance; stopping before deletion")
+                continue
+            if isinstance(item, str):
+                # DELETE this AID only (P2=00), never its related objects.
+                length = len(bytes.fromhex(item))
+                command = f"80E40000{length + 2:02X}4F{length:02X}{item}00"
+            else:
+                # Both test ISD keys are installed at index 1. Scope DELETE to that index and version.
+                command = f"80E4008006D00101D201{item:02X}00"
+            if self.client.call("apdu", apdu=command).get("statusWord") != "9000":
+                raise CardError("Card refused targeted deletion; retain cleanup journal")
+            created.remove(item)
+            self.record["created"].remove(item)
+            self.record["entries"].pop(str(item))
+            self.save()
+            self.open()
+            state = inventory(self.client)
+        if state != baseline:
             raise CardError("Final registry or key inventory differs from baseline")
-        self.record["pending"] = []
+        self.record.update(pending=[], created=[], entries={})
         self.save()
 
     def phase(self, flow):
+        self.open()
+        if inventory(self.client) != self.record["baseline"]:
+            raise CardError("Card inventory changed before test phase")
         call = self.client.call
         install = {"capFile": str(CAP)}
         if flow != "install":
@@ -214,16 +274,13 @@ class Run:
                     "sign-load-token", str(CAP), SD, digest, "private.pem")
                 install["installToken"] = self.client.offline(
                     "sign-install-token", PACKAGE, APP, APP, "private.pem")
-                self.claim(0x70)
-                call("put_dm_token", keySetVersion=0, newKeySetVersion=0x70,
+                self.create((0x70,), "put_dm_token", keySetVersion=0, newKeySetVersion=0x70,
                      tokenType="ecc", pem="public.pem")
-                self.claim(0x71)
-                call("put_dm_receipt", keySetVersion=0, newKeySetVersion=0x71,
+                self.create((0x71,), "put_dm_receipt", keySetVersion=0, newKeySetVersion=0x71,
                      receiptType="aes", key=secrets.token_hex(32))
 
-            self.claim(SD)
             privileges = "dap-verif,mandated-dap" if flow == "dap" else "delegated-mgmt"
-            call("install_sd", loadFile="A0000001515350", module="A000000151535041",
+            self.create((SD,), "install_sd", loadFile="A0000001515350", module="A000000151535041",
                  privileges=privileges, instanceAid=SD)
             self.open(SD)
             domain_key = secrets.token_hex(16)
@@ -233,8 +290,7 @@ class Run:
                 call("put_dap_key", keySetVersion=0, newKeySetVersion=0x73,
                      keyType="ecc", pem="public.pem")
 
-        self.claim(PACKAGE, APP)
-        call("install", **install)
+        self.create((PACKAGE, APP), "install", **install)
         self.open()
         state = inventory(self.client)
         if APP not in state["applications"] or PACKAGE not in state["loadFiles"]:
@@ -255,7 +311,7 @@ def execute(client, options):
     elif journal.exists():
         raise CardError("Unfinished journal; inspect it and resume with --cleanup")
     else:
-        record = dict(card=fingerprint, isd=options.isd, pending=[])
+        record = dict(card=fingerprint, isd=options.isd, pending=[], created=[], entries={})
     print(f"Reader: {options.reader}\nCard fingerprint: {fingerprint}\nISD: {options.isd}\nSCP03 key version: {options.kv}")
     if input("Confirm the contact reader, J3R452, SCP03 profile and key version. Type J3R452: ") != "J3R452":
         raise CardError("Cancelled")
@@ -272,9 +328,9 @@ def execute(client, options):
                 "728ea21d93b4306c29b779c033a1081659ed0e69eeb1077de80481d8f9652d97"):
             raise CardError("Unexpected CAP file; the journal only covers the bundled HelloWorld AIDs")
         record["baseline"] = inventory(client)
-        validate_baseline(record["baseline"], {aid.upper() for aid in options.factory_app})
+        validate_baseline(record["baseline"])
         print(json.dumps(record["baseline"], indent=2))
-        if input("Confirm this is the empty factory inventory. Type RUN: ") != "RUN":
+        if input("Use this inventory as the protected baseline. Type RUN: ") != "RUN":
             raise CardError("Cancelled")
         with journal.open("x") as out:
             json.dump(record, out)
@@ -298,7 +354,7 @@ def main():
     parser.add_argument("--isd", type=str.upper, help="confirmed ISD AID")
     parser.add_argument("--kv", type=lambda s: int(s, 0))
     parser.add_argument("--scp", required=True, choices=["03"], help="confirmed test SD profile")
-    parser.add_argument("--factory-app", action="append", default=[], help="known factory application AID")
+    parser.add_argument("--factory-app", action="append", default=[], help=argparse.SUPPRESS)
     parser.add_argument("--flow", choices=["all", "install", "dap", "dm"], default="all")
     parser.add_argument("--cleanup", action="store_true")
     parser.add_argument("--journal", type=Path, default=Path("j3r452-cleanup.json"))
