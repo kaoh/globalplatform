@@ -575,6 +575,10 @@ OPGP_ERROR_STATUS OPGP_PL_send_APDU(OPGP_CARD_CONTEXT cardContext, OPGP_CARD_INF
 			HANDLE_STATUS(status, result);
 			goto end;
 		} // if ( SCARD_S_SUCCESS != result)
+		if (responseDataLength < 2) {
+			HANDLE_STATUS(status, OPGP_ERROR_INVALID_RESPONSE_DATA);
+			goto end;
+		}
 		offset += responseDataLength - 2;
 	} else {
 		if (parse_apdu_case(capdu, capduLength, &caseAPDU, &lc, &le)) {
@@ -601,6 +605,10 @@ OPGP_ERROR_STATUS OPGP_PL_send_APDU(OPGP_CARD_CONTEXT cardContext, OPGP_CARD_INF
 			HANDLE_STATUS(status, result);
 			goto end;
 		} // if ( SCARD_S_SUCCESS != result)
+		if (responseDataLength < 2) {
+			HANDLE_STATUS(status, OPGP_ERROR_INVALID_RESPONSE_DATA);
+			goto end;
+		}
 		offset += responseDataLength - 2;
 		// main switch block for cases 2 and 4
 
@@ -635,12 +643,16 @@ OPGP_ERROR_STATUS OPGP_PL_send_APDU(OPGP_CARD_CONTEXT cardContext, OPGP_CARD_INF
 							HANDLE_STATUS(status, result);
 							goto end;
 						}
+						if (responseDataLength < 2) {
+							HANDLE_STATUS(status, OPGP_ERROR_INVALID_RESPONSE_DATA);
+							goto end;
+						}
 
 						// If La is greater that Le, then the response TPDU is mapped
 						// onto the response APDU by keeping only the first Le bytes
 						// of the body and the status bytes SW1-SW2.
 
-						if (convert_byte(le) < convert_byte(la)) {
+						if (convert_byte(le) < convert_byte(la) && responseDataLength - 2 > convert_byte(le)) {
 							memmove(responseData+offset+convert_byte(le), responseData+offset+responseDataLength-2, 2);
 							offset += convert_byte(le);
 							break;
@@ -702,6 +714,10 @@ OPGP_ERROR_STATUS OPGP_PL_send_APDU(OPGP_CARD_CONTEXT cardContext, OPGP_CARD_INF
 							HANDLE_STATUS(status, result);
 							goto end;
 						} // if ( SCARD_S_SUCCESS != result)
+						if (responseDataLength < 2) {
+							HANDLE_STATUS(status, OPGP_ERROR_INVALID_RESPONSE_DATA);
+							goto end;
+						}
 						offset += responseDataLength - 2;
 						continue;
 					} // if (61)
@@ -768,6 +784,10 @@ OPGP_ERROR_STATUS OPGP_PL_send_APDU(OPGP_CARD_CONTEXT cardContext, OPGP_CARD_INF
 						HANDLE_STATUS(status, result);
 						goto end;
 					} // if ( SCARD_S_SUCCESS != result)
+					if (responseDataLength < 2) {
+						HANDLE_STATUS(status, OPGP_ERROR_INVALID_RESPONSE_DATA);
+						goto end;
+					}
 					result = get_short(responseData+offset, responseDataLength-2);
 					// if the result is 0x6E00 then this should be a broken ISO implementation not supporting GET RESPONSE on 0x9000 and we return the previous response data
 					if (result == 0x6E00 || result == 0x6D00) {
@@ -805,12 +825,16 @@ OPGP_ERROR_STATUS OPGP_PL_send_APDU(OPGP_CARD_CONTEXT cardContext, OPGP_CARD_INF
 							HANDLE_STATUS(status, result);
 							goto end;
 						}
+						if (responseDataLength < 2) {
+							HANDLE_STATUS(status, OPGP_ERROR_INVALID_RESPONSE_DATA);
+							goto end;
+						}
 
 						// If La is greater that Le, then the response TPDU is mapped
 						// onto the response APDU by keeping only the first Le bytes
 						// of the body and the status bytes SW1-SW2.
 
-						if (convert_byte(le) < convert_byte(la)) {
+						if (convert_byte(le) < convert_byte(la) && responseDataLength - 2 > convert_byte(le)) {
 							memmove(responseData+offset+convert_byte(le), responseData+offset+responseDataLength-2, 2);
 							offset += convert_byte(le);
 							break;
@@ -868,6 +892,10 @@ OPGP_ERROR_STATUS OPGP_PL_send_APDU(OPGP_CARD_CONTEXT cardContext, OPGP_CARD_INF
 								);
 							if ( SCARD_S_SUCCESS != result) {
 								HANDLE_STATUS(status, result);
+								goto end;
+							}
+							if (responseDataLength < 2) {
+								HANDLE_STATUS(status, OPGP_ERROR_INVALID_RESPONSE_DATA);
 								goto end;
 							}
 							offset += responseDataLength - 2;

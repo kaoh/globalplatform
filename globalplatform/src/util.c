@@ -94,9 +94,12 @@ LONG read_TLV(const BYTE *buffer, DWORD length, TLV *tlv) {
 	LONG result;
 	DWORD offset = 0;
 	DWORD numLengthOctets;
-	BYTE l1, l2;
+	BYTE l1;
 	BYTE tag1, tag2;
-	int i;
+	if (length < 1) {
+		result = -1;
+		goto end;
+	}
 	tag1 = buffer[offset++];
 	// if bit 5 to 1 = 11111 not a single octet
 	if ((tag1 & 31) == 31) {
@@ -122,25 +125,28 @@ LONG read_TLV(const BYTE *buffer, DWORD length, TLV *tlv) {
 	}
 	l1 = buffer[offset++];
 	if ((l1 & 0x80) != 0) {
-		if (length < offset+1) {
-			result = -1;
-			goto end;
-		}
-		l2 = buffer[offset++];
 		numLengthOctets = l1 & 127;
 		// we support only 65535
-		if (numLengthOctets > 2) {
+		if (numLengthOctets < 1 || numLengthOctets > 2 || length - offset < numLengthOctets) {
 			result = -1;
 			goto end;
 		}
-		tlv->length = l2 << 8 * (numLengthOctets - 1);
-		for (i = numLengthOctets - 1; i > 0; i--) {
-			tlv->length |= (buffer[offset++] << 8) * (i - 1);
+		tlv->length = buffer[offset++];
+		if (numLengthOctets == 2) {
+			tlv->length = (tlv->length << 8) | buffer[offset++];
 		}
 	} else {
 		tlv->length = l1;
 	}
-	if (tlv->length > 256) {
+	if (tlv->length > length - offset) {
+		result = -1;
+		goto end;
+	}
+	if (tlv->length > sizeof(tlv->value)) {
+		if (tlv->extendedValue == NULL) {
+			result = -1;
+			goto end;
+		}
 		memmove(tlv->extendedValue, buffer+offset, tlv->length);
 	} else {
 		memmove(tlv->value, buffer+offset, tlv->length);

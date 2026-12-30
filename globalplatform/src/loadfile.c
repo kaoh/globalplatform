@@ -35,10 +35,7 @@
 #include <stdlib.h>
 #include "util.h"
 #include "globalplatform/debug.h"
-#include "unzip/zip.h"
 #include "unzip/unzip.h"
-
-#define MAX_PATH_LENGTH 256 //!< Max path length
 
 //! \brief Detects if a file is a CAP file.
 OPGP_NO_API
@@ -115,13 +112,12 @@ end:
 OPGP_NO_API
 void convertT_to_C(char* pszDest, const TCHAR* pszSrc)
 {
-	unsigned int i;
-	for(i = 0; i < _tcslen(pszSrc); i++) {
+	size_t i;
+	for(i = 0; pszSrc[i] != 0; i++) {
 		pszDest[i] = (char) pszSrc[i];
 	}
-	pszDest[_tcslen(pszSrc)] = '\0';
+	pszDest[i] = '\0';
 }
-
 
 /**
  * If loadFileBuf is NULL the loadFileBufSize is ignored and the necessary buffer size
@@ -133,242 +129,107 @@ void convertT_to_C(char* pszDest, const TCHAR* pszSrc)
  */
 OPGP_ERROR_STATUS extract_cap_file(OPGP_CSTRING fileName, PBYTE loadFileBuf, PDWORD loadFileBufSize)
 {
-	int rv;
+	/* A compact .cap component has a one-byte tag and a two-byte body length.
+	 * Keep the entries in executable load order, independent of ZIP order. */
+	struct {
+		const char *name;
+		BYTE *data;
+		DWORD size;
+	} components[] = {
+		{"Header.cap", NULL, 0}, {"Directory.cap", NULL, 0},
+		{"Import.cap", NULL, 0}, {"Applet.cap", NULL, 0},
+		{"Class.cap", NULL, 0}, {"Method.cap", NULL, 0},
+		{"StaticField.cap", NULL, 0}, {"Export.cap", NULL, 0},
+		{"ConstantPool.cap", NULL, 0}, {"RefLocation.cap", NULL, 0},
+		{"Descriptor.cap", NULL, 0}
+	};
+	const size_t componentCount = sizeof(components) / sizeof(components[0]);
 	OPGP_ERROR_STATUS status;
-	zipFile szip;
-	unsigned char *appletbuf = NULL;
-	unsigned char *classbuf = NULL;
-	unsigned char *constantpoolbuf = NULL;
-	unsigned char *descriptorbuf = NULL;
-	unsigned char *directorybuf = NULL;
-	unsigned char *headerbuf = NULL;
-	unsigned char *importbuf = NULL;
-	unsigned char *methodbuf = NULL;
-	unsigned char *reflocationbuf = NULL;
-	unsigned char *staticfieldbuf = NULL;
-	unsigned char *exportbuf = NULL;
-
-	int appletbufsz = 0;
-	int classbufsz = 0;
-	int constantpoolbufsz = 0;
-	int descriptorbufsz = 0;
-	int directorybufsz = 0;
-	int headerbufsz = 0;
-	int importbufsz = 0;
-	int methodbufsz = 0;
-	int reflocationbufsz = 0;
-	int staticfieldbufsz = 0;
-	int exportbufsz = 0;
-
-	unsigned char *buf;
-	char capFileName[MAX_PATH_LENGTH];
 	DWORD totalSize = 0;
+	size_t i;
+	int rv;
+	unzFile archive = NULL;
+	char *memberName = NULL;
+	char *capFileName = malloc(_tcslen(fileName) + 1);
 
 	OPGP_LOG_START(_T("extract_cap_file"));
-	convertT_to_C(capFileName, fileName);
-	OPGP_LOG_MSG(_T("extract_cap_file: Try to open cap file %s"), fileName);
-	szip = unzOpen((const char *)capFileName);
-	if (szip==NULL)
-	{
-		OPGP_ERROR_CREATE_ERROR(status, OPGP_ERROR_CAP_UNZIP, OPGP_stringify_error(OPGP_ERROR_CAP_UNZIP)); goto end;
-	}
-	rv = unzGoToFirstFile(szip);
-	while (rv == UNZ_OK)
-	{
-		// get zipped file info
-		unz_file_info unzfi;
-		char fn[MAX_PATH_LENGTH];
-		int sz;
-
-		if (unzGetCurrentFileInfo(szip, &unzfi, fn, MAX_PATH_LENGTH, NULL, 0, NULL, 0) != UNZ_OK)
-		{
-			OPGP_ERROR_CREATE_ERROR(status, OPGP_ERROR_CAP_UNZIP, OPGP_stringify_error(OPGP_ERROR_CAP_UNZIP)); goto end;
-		}
-
-		if (unzOpenCurrentFile(szip)!=UNZ_OK)
-		{
-			OPGP_ERROR_CREATE_ERROR(status, OPGP_ERROR_CAP_UNZIP, OPGP_stringify_error(OPGP_ERROR_CAP_UNZIP)); goto end;
-		}
-
-	OPGP_LOG_MSG(_T("extract_cap_file: Allocating buffer size for cap file content %s"), fn);
-		// write file
-		if (strcmp(fn + strlen(fn)-10, "Header.cap") == 0) {
-			totalSize+=unzfi.uncompressed_size;
-			headerbufsz = unzfi.uncompressed_size;
-			buf = headerbuf = (unsigned char *)malloc(unzfi.uncompressed_size);
-		}
-		else if (strcmp(fn + strlen(fn)-10, "Applet.cap") == 0) {
-			totalSize+=unzfi.uncompressed_size;
-			appletbufsz = unzfi.uncompressed_size;
-			buf = appletbuf = (unsigned char *)malloc(unzfi.uncompressed_size);
-		}
-		else if (strcmp(fn + strlen(fn)-9, "Class.cap") == 0) {
-			totalSize+=unzfi.uncompressed_size;
-			classbufsz = unzfi.uncompressed_size;
-			buf = classbuf = (unsigned char *)malloc(unzfi.uncompressed_size);
-		}
-		else if (strcmp(fn + strlen(fn)-10, "Import.cap") == 0) {
-			totalSize+=unzfi.uncompressed_size;
-			importbufsz = unzfi.uncompressed_size;
-			buf = importbuf = (unsigned char *)malloc(unzfi.uncompressed_size);
-		}
-		else if (strcmp(fn + strlen(fn)-13, "Directory.cap") == 0) {
-			totalSize+=unzfi.uncompressed_size;
-			directorybufsz = unzfi.uncompressed_size;
-			buf = directorybuf = (unsigned char *)malloc(unzfi.uncompressed_size);
-		}
-		else if (strcmp(fn + strlen(fn)-10, "Method.cap") == 0) {
-			totalSize+=unzfi.uncompressed_size;
-			methodbufsz = unzfi.uncompressed_size;
-			buf = methodbuf = (unsigned char *)malloc(unzfi.uncompressed_size);
-		}
-		else if (strcmp(fn + strlen(fn)-16, "ConstantPool.cap") == 0) {
-			totalSize+=unzfi.uncompressed_size;
-			constantpoolbufsz = unzfi.uncompressed_size;
-			buf = constantpoolbuf = (unsigned char *)malloc(unzfi.uncompressed_size);
-		}
-		else if (strcmp(fn + strlen(fn)-14, "Descriptor.cap") == 0) {
-			totalSize+=unzfi.uncompressed_size;
-			descriptorbufsz = unzfi.uncompressed_size;
-			buf = descriptorbuf = (unsigned char *)malloc(unzfi.uncompressed_size);
-		}
-		else if (strcmp(fn + strlen(fn)-15, "RefLocation.cap") == 0) {
-			totalSize+=unzfi.uncompressed_size;
-			reflocationbufsz = unzfi.uncompressed_size;
-			buf = reflocationbuf = (unsigned char *)malloc(unzfi.uncompressed_size);
-		}
-		else if (strcmp(fn + strlen(fn)-15, "StaticField.cap") == 0) {
-			totalSize+=unzfi.uncompressed_size;
-			staticfieldbufsz = unzfi.uncompressed_size;
-			buf = staticfieldbuf = (unsigned char *)malloc(unzfi.uncompressed_size);
-		}
-		else if (strcmp(fn + strlen(fn)-10, "Export.cap") == 0) {
-			totalSize+=unzfi.uncompressed_size;
-			exportbufsz = unzfi.uncompressed_size;
-			buf = exportbuf = (unsigned char *)malloc(unzfi.uncompressed_size);
-		}
-		else {
-			goto next;
-		}
-
-		if ((buf==NULL)&&(unzfi.uncompressed_size!=0))
-		{
-			OPGP_ERROR_CREATE_ERROR(status, ENOMEM, OPGP_stringify_error(ENOMEM)); goto end;
-		}
-		// read file
-		sz = unzReadCurrentFile(szip, buf, unzfi.uncompressed_size);
-		if ((unsigned int)sz != unzfi.uncompressed_size)
-		{
-			OPGP_ERROR_CREATE_ERROR(status, OPGP_ERROR_CAP_UNZIP, OPGP_stringify_error(OPGP_ERROR_CAP_UNZIP)); goto end;
-		}
-
-next:
-		if (unzCloseCurrentFile(szip)==UNZ_CRCERROR)
-		{
-			OPGP_ERROR_CREATE_ERROR(status, OPGP_ERROR_CAP_UNZIP, OPGP_stringify_error(OPGP_ERROR_CAP_UNZIP)); goto end;
-		}
-
-		rv = unzGoToNextFile(szip);
-	}
-
-	if ( rv!=UNZ_END_OF_LIST_OF_FILE )	{
-		OPGP_ERROR_CREATE_ERROR(status, OPGP_ERROR_CAP_UNZIP, OPGP_stringify_error(OPGP_ERROR_CAP_UNZIP)); goto end;
-	}
-
-	OPGP_LOG_MSG(_T("extract_cap_file: Successfully extracted cap file %s"), fileName);
-
-	if (loadFileBuf == NULL) {
-		*loadFileBufSize = totalSize;
-		{ OPGP_ERROR_CREATE_NO_ERROR(status); goto end; }
+	if (capFileName == NULL) {
+		OPGP_ERROR_CREATE_ERROR(status, ENOMEM, OPGP_stringify_error(ENOMEM));
 		goto end;
 	}
-
-	if (*loadFileBufSize < totalSize) {
-		OPGP_ERROR_CREATE_ERROR(status, OPGP_ERROR_INSUFFICIENT_BUFFER, OPGP_stringify_error(OPGP_ERROR_INSUFFICIENT_BUFFER)); goto end;
+	convertT_to_C(capFileName, fileName);
+	archive = unzOpen(capFileName);
+	if (archive == NULL) {
+		goto invalidArchive;
 	}
-
-	OPGP_LOG_MSG(_T("extract_cap_file: Copying extracted cap file contents into buffer"));
-	totalSize = 0;
-	if (headerbuf != NULL) {
-		memcpy(loadFileBuf+totalSize, headerbuf, headerbufsz);
-		totalSize+=headerbufsz;
+	for (rv = unzGoToFirstFile(archive); rv == UNZ_OK; rv = unzGoToNextFile(archive)) {
+		unz_file_info info;
+		const char *baseName;
+		int bytesRead;
+		int closeResult;
+		if (unzGetCurrentFileInfo(archive, &info, NULL, 0, NULL, 0, NULL, 0) != UNZ_OK ||
+				info.size_filename > 0xffffU) {
+			goto invalidArchive;
+		}
+		free(memberName);
+		memberName = malloc(info.size_filename + 1);
+		if (memberName == NULL) {
+			OPGP_ERROR_CREATE_ERROR(status, ENOMEM, OPGP_stringify_error(ENOMEM));
+			goto end;
+		}
+		if (unzGetCurrentFileInfo(archive, NULL, memberName, info.size_filename + 1,
+				NULL, 0, NULL, 0) != UNZ_OK || strlen(memberName) != info.size_filename) {
+			goto invalidArchive;
+		}
+		baseName = strrchr(memberName, '/');
+		baseName = baseName == NULL ? memberName : baseName + 1;
+		for (i = 0; i < componentCount; ++i) {
+			if (strcmp(baseName, components[i].name) == 0) {
+				break;
+			}
+		}
+		if (i == componentCount) continue;
+		if (components[i].data != NULL || info.uncompressed_size < 3 ||
+				info.uncompressed_size > 3U + 0xffffU) {
+			goto invalidArchive;
+		}
+		components[i].size = (DWORD)info.uncompressed_size;
+		components[i].data = malloc(components[i].size);
+		if (components[i].data == NULL) {
+			OPGP_ERROR_CREATE_ERROR(status, ENOMEM, OPGP_stringify_error(ENOMEM));
+			goto end;
+		}
+		if (unzOpenCurrentFile(archive) != UNZ_OK) goto invalidArchive;
+		bytesRead = unzReadCurrentFile(archive, components[i].data, components[i].size);
+		closeResult = unzCloseCurrentFile(archive);
+		if (bytesRead != (int)components[i].size || closeResult != UNZ_OK) goto invalidArchive;
+		totalSize += components[i].size;
 	}
-	if (directorybuf != NULL) {
-		memcpy(loadFileBuf+totalSize, directorybuf, directorybufsz);
-		totalSize+=directorybufsz;
+	if (rv != UNZ_END_OF_LIST_OF_FILE) goto invalidArchive;
+	if (loadFileBuf != NULL) {
+		DWORD offset = 0;
+		if (*loadFileBufSize < totalSize) {
+			OPGP_ERROR_CREATE_ERROR(status, OPGP_ERROR_INSUFFICIENT_BUFFER,
+					OPGP_stringify_error(OPGP_ERROR_INSUFFICIENT_BUFFER));
+			goto end;
+		}
+		for (i = 0; i < componentCount; ++i) {
+			if (components[i].data != NULL) {
+				memcpy(loadFileBuf + offset, components[i].data, components[i].size);
+				offset += components[i].size;
+			}
+		}
 	}
-	if (importbuf != NULL) {
-		memcpy(loadFileBuf+totalSize, importbuf, importbufsz);
-		totalSize+=importbufsz;
-	}
-	if (appletbuf != NULL) {
-		memcpy(loadFileBuf+totalSize, appletbuf, appletbufsz);
-		totalSize+=appletbufsz;
-	}
-	if (classbuf != NULL) {
-		memcpy(loadFileBuf+totalSize, classbuf, classbufsz);
-		totalSize+=classbufsz;
-	}
-	if (methodbuf != NULL) {
-		memcpy(loadFileBuf+totalSize, methodbuf, methodbufsz);
-		totalSize+=methodbufsz;
-	}
-	if (staticfieldbuf != NULL) {
-		memcpy(loadFileBuf+totalSize, staticfieldbuf, staticfieldbufsz);
-		totalSize+=staticfieldbufsz;
-	}
-	if (exportbuf != NULL) {
-		memcpy(loadFileBuf+totalSize, exportbuf, exportbufsz);
-		totalSize+=exportbufsz;
-	}
-	if (constantpoolbuf != NULL) {
-		memcpy(loadFileBuf+totalSize, constantpoolbuf, constantpoolbufsz);
-		totalSize+=constantpoolbufsz;
-	}
-	if (reflocationbuf != NULL) {
-		memcpy(loadFileBuf+totalSize, reflocationbuf, reflocationbufsz);
-		totalSize+=reflocationbufsz;
-	}
-	if (descriptorbuf != NULL) {
-		memcpy(loadFileBuf+totalSize, descriptorbuf, descriptorbufsz);
-		totalSize+=descriptorbufsz;
-	}
-	OPGP_LOG_MSG(_T("extract_cap_file: Buffer copied."));
-	{ OPGP_ERROR_CREATE_NO_ERROR(status); goto end; }
+	*loadFileBufSize = totalSize;
+	OPGP_ERROR_CREATE_NO_ERROR(status);
+	goto end;
+invalidArchive:
+	OPGP_ERROR_CREATE_ERROR(status, OPGP_ERROR_CAP_UNZIP, OPGP_stringify_error(OPGP_ERROR_CAP_UNZIP));
 end:
-	if (szip != NULL) {
-		unzClose(szip);
-	}
-	if (appletbuf != NULL) {
-		free(appletbuf);
-	}
-	if (classbuf != NULL) {
-		free(classbuf);
-	}
-	if (constantpoolbuf != NULL) {
-		free(constantpoolbuf);
-	}
-	if (descriptorbuf != NULL) {
-		free(descriptorbuf);
-	}
-	if (directorybuf != NULL) {
-		free(directorybuf);
-	}
-	if (headerbuf != NULL) {
-		free(headerbuf);
-	}
-	if (importbuf != NULL) {
-		free(importbuf);
-	}
-	if (methodbuf != NULL) {
-		free(methodbuf);
-	}
-	if (reflocationbuf != NULL) {
-		free(reflocationbuf);
-	}
-	if (staticfieldbuf != NULL) {
-		free(staticfieldbuf);
-	}
+	if (archive != NULL) unzClose(archive);
+	for (i = 0; i < componentCount; ++i) free(components[i].data);
+	free(capFileName);
+	free(memberName);
 	OPGP_LOG_END(_T("extract_cap_file"), status);
 	return status;
 }
@@ -613,6 +474,10 @@ OPGP_ERROR_STATUS read_executable_load_file_parameters_from_buffer(PBYTE loadFil
 	}
 	appletCount = loadFileBuf[offset];
 	offset++;
+	if (appletCount > sizeof(appletAIDs) / sizeof(appletAIDs[0])) {
+		OPGP_ERROR_CREATE_ERROR(status, OPGP_ERROR_INVALID_LOAD_FILE, OPGP_stringify_error(OPGP_ERROR_INVALID_LOAD_FILE));
+		goto end;
+	}
 	OPGP_LOG_MSG(_T("Applet count: %d"), appletCount);
 	/* applets */
 	for (i=0; i<appletCount; i++) {

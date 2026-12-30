@@ -743,7 +743,7 @@ OPGP_ERROR_STATUS parse_application_data(PBYTE data, DWORD dataLength,
 	}
 	else {
 		DWORD result;
-		TLV tlv1, tlv2;
+		TLV tlv1 = {0}, tlv2 = {0};
 		// read outer tag, must be 0xE3
 		result = read_TLV(data, dataLength, &tlv1);
 		if (result == -1 || tlv1.tag != 0xE3) {
@@ -757,7 +757,7 @@ OPGP_ERROR_STATUS parse_application_data(PBYTE data, DWORD dataLength,
 		while (offset < tlv1.length) {
 			DWORD versionNumberSize;
 			BYTE privBytes[4];
-			result = read_TLV(tlv1.value+offset, tlv1.length, &tlv2);
+			result = read_TLV(tlv1.value+offset, tlv1.length-offset, &tlv2);
 			if (result == -1) {
 				OPGP_ERROR_CREATE_ERROR(status, OPGP_ERROR_INVALID_RESPONSE_DATA, OPGP_stringify_error(OPGP_ERROR_INVALID_RESPONSE_DATA));
 				goto end;
@@ -792,6 +792,10 @@ OPGP_ERROR_STATUS parse_application_data(PBYTE data, DWORD dataLength,
 					// +tag + length + data length
 					break;
 				case 0xCC:
+					if (tlv2.length > sizeof(applData->associatedSecurityDomainAID.AID)) {
+						OPGP_ERROR_CREATE_ERROR(status, OPGP_ERROR_INVALID_RESPONSE_DATA, OPGP_stringify_error(OPGP_ERROR_INVALID_RESPONSE_DATA));
+						goto end;
+					}
 					memcpy(applData->associatedSecurityDomainAID.AID, tlv2.value, tlv2.length);
 					applData->associatedSecurityDomainAID.AIDLength = tlv2.length;
 					break;
@@ -872,7 +876,7 @@ OPGP_ERROR_STATUS parse_executable_load_file_data(PBYTE data, DWORD dataLength,
 	else {
 		int result;
 		DWORD exLoadFileAidCount = 0;
-		TLV tlv1, tlv2;
+		TLV tlv1 = {0}, tlv2 = {0};
 		DWORD numSupportedExLoadFileAid = (sizeof(modulesData->executableModules) / sizeof(OPGP_AID));
 		// read outer tag, must be 0xE3
 		result = read_TLV(data, dataLength, &tlv1);
@@ -885,7 +889,7 @@ OPGP_ERROR_STATUS parse_executable_load_file_data(PBYTE data, DWORD dataLength,
 		memset(modulesData->versionNumber, 0, 2);
 		while (offset < tlv1.length) {
 			DWORD versionNumberSize;
-			result = read_TLV(tlv1.value+offset, tlv1.length, &tlv2);
+			result = read_TLV(tlv1.value+offset, tlv1.length-offset, &tlv2);
 			if (result == -1) {
 				OPGP_ERROR_CREATE_ERROR(status, OPGP_ERROR_INVALID_RESPONSE_DATA, OPGP_stringify_error(OPGP_ERROR_INVALID_RESPONSE_DATA));
 				goto end;
@@ -903,6 +907,10 @@ OPGP_ERROR_STATUS parse_executable_load_file_data(PBYTE data, DWORD dataLength,
 					modulesData->lifeCycleState = tlv2.value[0];
 					break;
 				case 0xCC:
+					if (tlv2.length > sizeof(modulesData->associatedSecurityDomainAID.AID)) {
+						OPGP_ERROR_CREATE_ERROR(status, OPGP_ERROR_INVALID_RESPONSE_DATA, OPGP_stringify_error(OPGP_ERROR_INVALID_RESPONSE_DATA));
+						goto end;
+					}
 					memcpy(modulesData->associatedSecurityDomainAID.AID, tlv2.value, tlv2.length);
 					modulesData->associatedSecurityDomainAID.AIDLength = tlv2.length;
 					break;
@@ -2906,7 +2914,7 @@ OPGP_ERROR_STATUS GP211_get_diversification_data(OPGP_CARD_CONTEXT cardContext, 
 	OPGP_ERROR_STATUS status;
 	BYTE tmpBuffer[256];
 	DWORD tmpLen = sizeof(tmpBuffer);
-	TLV tlv;
+	TLV tlv = {0};
 	LONG result;
 
 	status = get_data(cardContext, cardInfo, secInfo, (PBYTE)GP211_GET_DATA_DIVERSIFICATION_DATA, tmpBuffer, &tmpLen);
@@ -2940,7 +2948,7 @@ OPGP_ERROR_STATUS OPGP_parse_cplc(const BYTE *data, DWORD dataLength, OPGP_CPLC 
 	OPGP_ERROR_STATUS status;
 	const BYTE *cplcData = data;
 	DWORD cplcLength = dataLength;
-	TLV tlv;
+	TLV tlv = {0};
 	LONG result;
 
 	if (data == NULL || cplc == NULL || dataLength == 0) {
@@ -3278,7 +3286,7 @@ OPGP_ERROR_STATUS GP211_parse_card_recognition_data(const BYTE *data, DWORD data
 	LONG result;
 	DWORD offset = 0, nestedOffset = 0;
 	BYTE numSCPs = 0;
-	TLV tlv1, tlv2, _73tlv;
+	TLV tlv1 = {0}, tlv2 = {0}, _73tlv = {0};
 
 	if (data == NULL || cardData == NULL || dataLength == 0) {
 		OPGP_ERROR_CREATE_ERROR(status, OPGP_ERROR_INVALID_RESPONSE_DATA, OPGP_stringify_error(OPGP_ERROR_INVALID_RESPONSE_DATA));
@@ -3366,7 +3374,7 @@ OPGP_ERROR_STATUS GP211_parse_card_recognition_data(const BYTE *data, DWORD data
 		nestedOffset = 0;
 		do {
 			/* inner tag: 0x06 Universal tag for Object Identifier (OID) and Length */
-			result = read_TLV(tlv1.value+nestedOffset, tlv1.length, &tlv2);
+			result = read_TLV(tlv1.value+nestedOffset, tlv1.length-nestedOffset, &tlv2);
 			if (result == -1) {
 				OPGP_ERROR_CREATE_ERROR(status, OPGP_ERROR_INVALID_RESPONSE_DATA, OPGP_stringify_error(OPGP_ERROR_INVALID_RESPONSE_DATA));
 				return status;
@@ -4485,7 +4493,7 @@ OPGP_ERROR_STATUS get_key_information_templates(OPGP_CARD_CONTEXT cardContext, O
 	DWORD offset = 0;
 	DWORD i = 0;
 	DWORD result;
-	TLV tlv1, tlv2;
+	TLV tlv1 = {0}, tlv2 = {0};
 	OPGP_LOG_START(_T("get_key_information_templates"));
 	sendBuffer[i++] = 0x80;
 	sendBuffer[i++] = 0xCA;
@@ -4520,6 +4528,11 @@ OPGP_ERROR_STATUS get_key_information_templates(OPGP_CARD_CONTEXT cardContext, O
 		if (*keyInformationLength <= i) {
 			{ OPGP_ERROR_CREATE_ERROR(status, OPGP_ERROR_MORE_KEY_INFORMATION_TEMPLATES, OPGP_stringify_error(OPGP_ERROR_MORE_KEY_INFORMATION_TEMPLATES)); goto end; };
 		}
+		// one component reads at most 8 bytes past j, keep that inside value[]
+		if (tlv2.length < 2 || tlv2.length > sizeof(tlv2.value) - 8) {
+			OPGP_ERROR_CREATE_ERROR(status, OPGP_ERROR_INVALID_RESPONSE_DATA, OPGP_stringify_error(OPGP_ERROR_INVALID_RESPONSE_DATA));
+			goto end;
+		}
 		keyInformation[i].keyIndex = tlv2.value[j++];
 		keyInformation[i].keySetVersion = tlv2.value[j++];
 
@@ -4552,6 +4565,10 @@ OPGP_ERROR_STATUS get_key_information_templates(OPGP_CARD_CONTEXT cardContext, O
 					keyInformation[i].keyComponents[k].keyLength = 256;
 				}
 			}
+			if (j > tlv2.length) {
+				OPGP_ERROR_CREATE_ERROR(status, OPGP_ERROR_INVALID_RESPONSE_DATA, OPGP_stringify_error(OPGP_ERROR_INVALID_RESPONSE_DATA));
+				goto end;
+			}
 			k++;
 		}
 		keyInformation[i].numKeyComponents = k;
@@ -4582,7 +4599,7 @@ OPGP_ERROR_STATUS OPGP_parse_extended_card_resources_information(const BYTE *dat
 	OPGP_ERROR_STATUS status;
 	DWORD offset = 0;
 	LONG result;
-	TLV tlv1, tlv2;
+	TLV tlv1 = {0}, tlv2 = {0};
 
 	if (data == NULL || extendedCardResourceInformation == NULL || dataLength == 0) {
 		OPGP_ERROR_CREATE_ERROR(status, OPGP_ERROR_INVALID_RESPONSE_DATA, OPGP_stringify_error(OPGP_ERROR_INVALID_RESPONSE_DATA));
@@ -7478,6 +7495,11 @@ OPGP_ERROR_STATUS VISA2_derive_keys_get_data(OPGP_CARD_CONTEXT cardContext, OPGP
 
 	OPGP_LOG_START(_T("VISA2_derive_keys_get_data"));
 
+	if (AIDLength < 2 || AIDLength > sizeof(cardmanagerAID)) {
+		OPGP_ERROR_CREATE_ERROR(status, OPGP_ERROR_INVALID_RESPONSE_DATA, OPGP_stringify_error(OPGP_ERROR_INVALID_RESPONSE_DATA));
+		goto end;
+	}
+
 	OPGP_LOG_HEX(_T("VISA2_derive_keys_get_data: Card Manager AID: "), AID, AIDLength);
 
 	status = GP211_get_data(cardContext, cardInfo, secInfo, (PBYTE)OP201_GET_DATA_CPLC_WHOLE_CPLC,
@@ -8618,7 +8640,7 @@ OPGP_ERROR_STATUS GP211_get_sequence_counter(OPGP_CARD_CONTEXT cardContext, OPGP
 	OPGP_ERROR_STATUS status;
 	BYTE recvBuffer[256];
 	DWORD recvBufferLength = sizeof(recvBuffer);
-	TLV tlv;
+	TLV tlv = {0};
 	LONG result;
 	DWORD counterValue = 0;
 
@@ -8660,7 +8682,7 @@ OPGP_ERROR_STATUS GP211_get_confirmation_counter(OPGP_CARD_CONTEXT cardContext, 
 	OPGP_ERROR_STATUS status;
 	BYTE recvBuffer[256];
 	DWORD recvBufferLength = sizeof(recvBuffer);
-	TLV tlv;
+	TLV tlv = {0};
 	LONG result;
 	DWORD counterValue = 0;
 
@@ -9856,7 +9878,10 @@ OPGP_ERROR_STATUS OP201_get_status(OPGP_CARD_CONTEXT cardContext, OPGP_CARD_INFO
 			if (*applDataLength <= i ) {
 				{ OPGP_ERROR_CREATE_ERROR(status, OP201_ERROR_MORE_APPLICATION_DATA, OPGP_stringify_error(OP201_ERROR_MORE_APPLICATION_DATA)); goto end; }
 			}
-			parse_application_data(recvBuffer + j, recvBufferLength - 2 - j, cardElement, GP211_STATUS_FORMAT_DEPRECATED, &gp211AppData, &dataRead);
+			status = parse_application_data(recvBuffer + j, recvBufferLength - 2 - j, cardElement, GP211_STATUS_FORMAT_DEPRECATED, &gp211AppData, &dataRead);
+			if (OPGP_ERROR_CHECK(status)) {
+				goto end;
+			}
 			mapGP211ToOP201ApplicationData(gp211AppData, &applData[i]);
 			j += dataRead;
 			i++;
