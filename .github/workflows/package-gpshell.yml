@@ -290,6 +290,14 @@ jobs:
           if ($LASTEXITCODE -ne 0 -or $signature -notmatch '^[0-9A-Fa-f]+$') {
             throw "ECC signing with the absolute Windows PEM path failed"
           }
+          $loadToken = & $zipExe.FullName sign-load-token $cap D4D4D4D4D4010101 $hash $pem
+          if ($LASTEXITCODE -ne 0 -or $loadToken -notmatch '^[0-9A-Fa-f]+$') {
+            throw "ECC load token signing with the packaged executable failed"
+          }
+          $installToken = & $zipExe.FullName sign-install-token D0D1D2D3D4D501 D0D1D2D3D4D50101 D0D1D2D3D4D50101 $pem
+          if ($LASTEXITCODE -ne 0 -or $installToken -notmatch '^[0-9A-Fa-f]+$') {
+            throw "ECC install token signing with the packaged executable failed"
+          }
           $suite = Join-Path $examples 'run-examples.bat'
           & $suite --help
           if ($LASTEXITCODE -ne 0) { throw "Packaged PowerShell suite launcher failed" }
