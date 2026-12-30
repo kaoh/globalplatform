@@ -57,20 +57,28 @@ class SmokeTest(unittest.TestCase):
                 self.assertEqual(set(install.kwargs), {"capFile"} | expected.get(flow, set()))
 
     @unittest.skipIf(os.name == "nt", "POSIX shell entry points")
-    def test_shell_examples_forward_to_protected_runner(self):
+    def test_shell_suite_stops_on_reserved_aid(self):
         with tempfile.TemporaryDirectory() as tmp:
-            stub = Path(tmp) / "python3"
-            stub.write_text('#!/bin/sh\nprintf "%s\\n" "$@"\nexit 42\n')
+            stub = Path(tmp) / "gpshell3"
+            stub.write_text("""#!/bin/sh
+echo "$*" >> "$CALLS"
+case " $* " in
+    *" inspect-card "*) data='{"cardPresent":true,"reader":"contact","selectedIsd":"ISD","cplc":{"icSerialNumber":"12345678"}}' ;;
+    *" list-apps "*) data='{"applications":[{"aid":"D0D1D2D3D4D50101"}],"loadFiles":[{"aid":"factory"}],"securityDomains":[{"aid":"ISD"}]}' ;;
+    *" list-keys "*) data='{"keys":[{"keySetVersion":1}]}' ;;
+    *) exit 99 ;;
+esac
+printf '{"ok":true,"result":%s}\\n' "$data"
+""")
             stub.chmod(0o755)
-            for flow in smoke.EXAMPLES:
-                result = subprocess.run(["sh", str(smoke.HERE / (flow + ".sh")),
-                                         "--reader", "contact reader"], cwd=tmp,
-                                        env=dict(os.environ, PATH=tmp + os.pathsep + os.environ["PATH"]),
-                                        capture_output=True, text=True)
-                self.assertEqual(result.returncode, 42)
-                self.assertEqual(result.stdout.splitlines(), [
-                    str(smoke.HERE / "smoke-test.py"), "--scp", "03", "--reader",
-                    "contact reader", "--flow", flow])
+            calls = Path(tmp) / "calls"
+            result = subprocess.run(["bash", str(smoke.HERE / "run-examples.sh")],
+                                    env=dict(os.environ, GPSHELL3_BIN=str(stub), CALLS=str(calls)),
+                                    input="J3R452\nyes\n", text=True, capture_output=True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("already in use", result.stderr)
+            for line in calls.read_text().splitlines():
+                self.assertRegex(line, r" (inspect-card|list-apps|list-keys)( |$)")
 
     def test_profile_discovery(self):
         aid = "A000000151000000"
