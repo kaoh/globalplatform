@@ -90,8 +90,8 @@ jobs:
               sys.exit('Missing cardless tests: ' + ', '.join(sorted(missing)))
           PY
 
-      - name: Test release-runner recovery without a card
-        run: python3 gpshell/tests/test_smoke.py
+      - name: Test Bash suite inventory protection without a card
+        run: bash gpshell/tests/test_bash_examples.sh
 
       - name: Run cardless tests
         run: ctest --test-dir out/build/ci -LE integration --output-on-failure --no-tests=error
@@ -149,4 +149,4 @@ jobs:
             -DCMAKE_BUILD_TYPE=Release -DOPENSSL_ROOT_DIR="$(brew --prefix openssl@3)"
           cmake --build build --parallel 4
           ctest --test-dir build -LE integration --output-on-failure --no-tests=error
-          python3 gpshell/tests/test_smoke.py
+          bash gpshell/tests/test_bash_examples.sh
