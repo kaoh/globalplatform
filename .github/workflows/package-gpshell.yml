@@ -151,13 +151,13 @@ jobs:
           python3 .github/native-audit/inventory.py build-dynamic linux-dynamic
           python3 .github/native-audit/inventory.py build-static linux-static
       - name: Save native dependency inventories
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: native-sbom-linux
           path: inventories/*.cdx.json
           if-no-files-found: error
       - name: Save Linux artifacts
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: gpshell-linux
           path: |
@@ -565,14 +565,14 @@ jobs:
           python .github/native-audit/inventory.py build-dynamic windows-dynamic --zip "build-dynamic/gpshell-bundle/*-dynamic.zip"
           python .github/native-audit/inventory.py build-static windows-static --zip "build-static/*-static.zip"
       - name: Save native dependency inventories
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: native-sbom-windows
           path: inventories/*.cdx.json
           if-no-files-found: error
       - name: Upload unsigned Windows artifacts
         id: upload-unsigned-artifact
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: gpshell-windows-unsigned
           path: |
@@ -596,7 +596,7 @@ jobs:
           output-artifact-directory: 'signed-artifacts'
 
       - name: Save signed Windows artifacts
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: gpshell-windows
           path: signed-artifacts
@@ -767,14 +767,14 @@ jobs:
         run: |
           python .github/native-audit/inventory.py build-sdk sdk-${{ matrix.arch }} --zip "globalplatform-sdk-*-windows-${{ matrix.arch }}.zip"
       - name: Save native dependency inventories
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: native-sbom-sdk-${{ matrix.arch }}
           path: inventories/*.cdx.json
           if-no-files-found: error
       - name: Upload unsigned SDK archive
         id: upload-unsigned-sdk
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: globalplatform-windows-sdk-${{ matrix.arch }}-unsigned
           path: globalplatform-sdk-*-windows-${{ matrix.arch }}.zip
@@ -791,7 +791,7 @@ jobs:
           wait-for-completion-timeout-in-seconds: 3600
           output-artifact-directory: 'signed-artifacts'
       - name: Save signed SDK archive
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: globalplatform-windows-sdk-${{ matrix.arch }}
           path: signed-artifacts
@@ -862,13 +862,13 @@ jobs:
           python3 .github/native-audit/inventory.py build-dynamic macos-dynamic
           python3 .github/native-audit/inventory.py build-static macos-static
       - name: Save native dependency inventories
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: native-sbom-macos
           path: inventories/*.cdx.json
           if-no-files-found: error
       - name: Save macOS artifacts
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: gpshell-macos
           path: |
