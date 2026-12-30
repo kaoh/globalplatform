@@ -10,7 +10,7 @@ jobs:
     runs-on: ubuntu-22.04
     steps:
       - name: Set up Git repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Install 32-bit test dependencies
         run: |
           sudo dpkg --add-architecture i386
@@ -36,7 +36,7 @@ jobs:
     runs-on: ubuntu-22.04
     steps:
       - name: Set up Git repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Install dependencies
         run: |
           sudo apt-get update
@@ -145,8 +145,19 @@ jobs:
 
           chmod +x "$appimage"
           APPIMAGE_EXTRACT_AND_RUN=1 "./$appimage" --help
+      - name: Record versions of native dependencies
+        shell: bash
+        run: |
+          python3 .github/native-audit/inventory.py build-dynamic linux-dynamic
+          python3 .github/native-audit/inventory.py build-static linux-static
+      - name: Save native dependency inventories
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: native-sbom-linux
+          path: inventories/*.cdx.json
+          if-no-files-found: error
       - name: Save Linux artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: gpshell-linux
           path: |
@@ -162,7 +173,7 @@ jobs:
       OPENSSL_MAJOR: "3"
     steps:
       - name: Set up Git repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Download OpenSSL
         shell: pwsh
         run: |
@@ -548,9 +559,20 @@ jobs:
             if (Test-Path $srcDir) { Remove-Item -Recurse -Force $srcDir }
             if (Test-Path $msixRoot) { Remove-Item -Recurse -Force $msixRoot }
           }
+      - name: Record versions of native dependencies
+        shell: bash
+        run: |
+          python .github/native-audit/inventory.py build-dynamic windows-dynamic --zip "build-dynamic/gpshell-bundle/*-dynamic.zip"
+          python .github/native-audit/inventory.py build-static windows-static --zip "build-static/*-static.zip"
+      - name: Save native dependency inventories
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: native-sbom-windows
+          path: inventories/*.cdx.json
+          if-no-files-found: error
       - name: Upload unsigned Windows artifacts
         id: upload-unsigned-artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: gpshell-windows-unsigned
           path: |
@@ -562,7 +584,7 @@ jobs:
             build-static/*.msi
 
       - name: Sign Windows artifacts
-        uses: signpath/github-action-submit-signing-request@v2
+        uses: signpath/github-action-submit-signing-request@c92b958760219087e01f8d67a1669ed57afe2627 # v2.3
         with:
           api-token: '${{ secrets.SIGNPATH_API_TOKEN }}'
           organization-id: 'e7b823d7-2b0c-486f-9562-fba743965cbf'
@@ -574,7 +596,7 @@ jobs:
           output-artifact-directory: 'signed-artifacts'
 
       - name: Save signed Windows artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: gpshell-windows
           path: signed-artifacts
@@ -600,7 +622,7 @@ jobs:
       OPENSSL_ROOT_DIR: ${{ matrix.openssl_root }}
     steps:
       - name: Set up Git repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Download OpenSSL
         shell: pwsh
         run: |
@@ -740,14 +762,24 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "SDK consumer smoke test failed with exit code $LASTEXITCODE" }
 
           Compress-Archive -Path $sdkDir -DestinationPath (Join-Path $pwd "$sdkName.zip") -Force
+      - name: Record versions of native dependencies
+        shell: bash
+        run: |
+          python .github/native-audit/inventory.py build-sdk sdk-${{ matrix.arch }} --zip "globalplatform-sdk-*-windows-${{ matrix.arch }}.zip"
+      - name: Save native dependency inventories
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: native-sbom-sdk-${{ matrix.arch }}
+          path: inventories/*.cdx.json
+          if-no-files-found: error
       - name: Upload unsigned SDK archive
         id: upload-unsigned-sdk
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: globalplatform-windows-sdk-${{ matrix.arch }}-unsigned
           path: globalplatform-sdk-*-windows-${{ matrix.arch }}.zip
       - name: Sign SDK archive
-        uses: signpath/github-action-submit-signing-request@v2
+        uses: signpath/github-action-submit-signing-request@c92b958760219087e01f8d67a1669ed57afe2627 # v2.3
         with:
           api-token: '${{ secrets.SIGNPATH_API_TOKEN }}'
           organization-id: 'e7b823d7-2b0c-486f-9562-fba743965cbf'
@@ -759,7 +791,7 @@ jobs:
           wait-for-completion-timeout-in-seconds: 3600
           output-artifact-directory: 'signed-artifacts'
       - name: Save signed SDK archive
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: globalplatform-windows-sdk-${{ matrix.arch }}
           path: signed-artifacts
@@ -768,7 +800,7 @@ jobs:
     runs-on: macos-latest
     steps:
       - name: Set up Git repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Install dependencies
         run: |
           brew update
@@ -824,18 +856,38 @@ jobs:
             hdiutil detach "$mnt" >/dev/null
             rm -rf "$mnt"
           done
+      - name: Record versions of native dependencies
+        shell: bash
+        run: |
+          python3 .github/native-audit/inventory.py build-dynamic macos-dynamic
+          python3 .github/native-audit/inventory.py build-static macos-static
+      - name: Save native dependency inventories
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: native-sbom-macos
+          path: inventories/*.cdx.json
+          if-no-files-found: error
       - name: Save macOS artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: gpshell-macos
           path: |
             build-dynamic/*.dmg
             build-static/*.dmg
 
+  native-cves:
+    needs: [build-linux, build-windows, build-windows-sdk, build-macos]
+    permissions:
+      contents: read
+    uses: ./.github/workflows/native-cves.yml
+    with:
+      package-build: true
+
   publish-release:
     runs-on: ubuntu-22.04
     needs:
       - test-linux-i386
+      - native-cves
       - build-linux
       - build-windows
       - build-windows-sdk
@@ -845,13 +897,14 @@ jobs:
       contents: write
     steps:
       - name: Download build artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           path: dist
       - name: Collect release assets
         run: |
           set -euo pipefail
           mkdir -p release-assets
+          cp -v dist/native-sbom-*/native-*-static.cdx.json dist/native-sbom-sdk-*/*.cdx.json release-assets/
           cp -v dist/gpshell-linux/build-static/*.deb release-assets/
           cp -v dist/gpshell-linux/build-static/*.rpm release-assets/
           cp -v dist/gpshell-linux/gpshell3-*.AppImage release-assets/
