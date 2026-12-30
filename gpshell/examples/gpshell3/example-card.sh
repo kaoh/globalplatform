@@ -16,8 +16,8 @@ prepare_card() {
     GPSHELL3_BIN="${GPSHELL3_BIN:-gpshell3}"
     command -v jq >/dev/null || fail "Install jq to read gpshell3 JSON output."
     card_id="$(inspect_reader "$@")" || fail "Select one contact card with --reader NAME."
-    reader="$(jq -r .reader <<<"$card_id")"
-    isd="$(jq -r .selectedIsd <<<"$card_id")"
+    reader="$(jq -r .reader <<<"$card_id" | tr -d '\r')"
+    isd="$(jq -r .selectedIsd <<<"$card_id" | tr -d '\r')"
     printf 'Contact reader: %s\nISD: %s\n' "$reader" "$isd"
     read -r -p 'Confirm J3R452, SCP03 and exclusive use by typing J3R452: ' answer
     [[ "$answer" == J3R452 ]] || fail "Cancelled"
