@@ -7,15 +7,13 @@ import json
 import os
 from pathlib import Path
 import re
-import secrets
 import shutil
 import subprocess
 import sys
 import tempfile
 
-SD = "D4D4D4D4D4010101"
-PACKAGE = "D0D1D2D3D4D501"
-APP = PACKAGE + "01"
+from j3r452_examples import APP, EXAMPLES, PACKAGE, SD
+
 HERE = Path(__file__).resolve().parent
 CAP = HERE / "helloworld.cap"
 
@@ -177,20 +175,17 @@ class Run:
         self.auth = auth
         self.fingerprint = fingerprint
         self.record = record
-        self.authentication_failed = False
 
     def open(self, domain=None, auth=None):
         if identity(self.client, self.options.reader) != self.fingerprint:
             raise CardError("Card changed")
         args = dict(reader=self.options.reader, authentication=auth or self.auth,
                     sd=domain or self.options.isd)
-        self.authentication_failed = True
         result = self.client.call("open_session", **args)
         if not result.get("authenticated") or result.get("reader") != self.options.reader:
             raise CardError("Unexpected authenticated session")
         if result.get("selectedIsd", "").upper() != (domain or self.options.isd):
             raise CardError("Unexpected selected domain")
-        self.authentication_failed = False
 
     def save(self):
         path = self.options.journal
@@ -261,36 +256,7 @@ class Run:
         self.open()
         if inventory(self.client) != self.record["baseline"]:
             raise CardError("Card inventory changed before test phase")
-        call = self.client.call
-        install = {"capFile": str(CAP)}
-        if flow != "install":
-            digest = self.client.offline("hash", "--sha256", str(CAP))
-            install["hash"] = digest
-            if flow == "dap":
-                install["dap"] = self.client.offline("sign-dap", "ecc", digest, "private.pem")
-                install["dapSd"] = SD
-            else:
-                install["loadToken"] = self.client.offline(
-                    "sign-load-token", str(CAP), SD, digest, "private.pem")
-                install["installToken"] = self.client.offline(
-                    "sign-install-token", PACKAGE, APP, APP, "private.pem")
-                self.create((0x70,), "put_dm_token", keySetVersion=0, newKeySetVersion=0x70,
-                     tokenType="ecc", pem="public.pem")
-                self.create((0x71,), "put_dm_receipt", keySetVersion=0, newKeySetVersion=0x71,
-                     receiptType="aes", key=secrets.token_hex(32))
-
-            privileges = "dap-verif,mandated-dap" if flow == "dap" else "delegated-mgmt"
-            self.create((SD,), "install_sd", loadFile="A0000001515350", module="A000000151535041",
-                 privileges=privileges, instanceAid=SD)
-            self.open(SD)
-            domain_key = secrets.token_hex(16)
-            call("put_auth", keySetVersion=0, newKeySetVersion=1, type="aes", key=domain_key)
-            self.open(SD, dict(scp="scp03", keySetVersion=1, key=domain_key))
-            if flow == "dap":
-                call("put_dap_key", keySetVersion=0, newKeySetVersion=0x73,
-                     keyType="ecc", pem="public.pem")
-
-        self.create((PACKAGE, APP), "install", **install)
+        EXAMPLES[flow](self, self.options.cap)
         self.open()
         state = inventory(self.client)
         if APP not in state["applications"] or PACKAGE not in state["loadFiles"]:
@@ -324,9 +290,6 @@ def execute(client, options):
     if options.cleanup:
         run.cleanup()
     else:
-        if hashlib.sha256(CAP.read_bytes()).hexdigest() != (
-                "728ea21d93b4306c29b779c033a1081659ed0e69eeb1077de80481d8f9652d97"):
-            raise CardError("Unexpected CAP file; the journal only covers the bundled HelloWorld AIDs")
         record["baseline"] = inventory(client)
         validate_baseline(record["baseline"])
         print(json.dumps(record["baseline"], indent=2))
@@ -336,14 +299,8 @@ def execute(client, options):
             json.dump(record, out)
             out.flush()
             os.fsync(out.fileno())
-        try:
-            for flow in (("install", "dap", "dm") if options.flow == "all" else (options.flow,)):
-                run.phase(flow)
-        except (Exception, KeyboardInterrupt):
-            if not run.authentication_failed:
-                run.cleanup()
-                journal.unlink()
-            raise
+        for flow in (EXAMPLES if options.flow == "all" else (options.flow,)):
+            run.phase(flow)
     if journal.exists():
         journal.unlink()
 
@@ -355,7 +312,7 @@ def main():
     parser.add_argument("--kv", type=lambda s: int(s, 0))
     parser.add_argument("--scp", required=True, choices=["03"], help="confirmed test SD profile")
     parser.add_argument("--factory-app", action="append", default=[], help=argparse.SUPPRESS)
-    parser.add_argument("--flow", choices=["all", "install", "dap", "dm"], default="all")
+    parser.add_argument("--flow", choices=["all", *EXAMPLES], default="all")
     parser.add_argument("--cleanup", action="store_true")
     parser.add_argument("--journal", type=Path, default=Path("j3r452-cleanup.json"))
     parser.add_argument("--binary", default=os.environ.get("GPSHELL3_BIN", "gpshell3"))
@@ -365,12 +322,22 @@ def main():
             or (options.isd and not re.fullmatch(r"(?:[0-9A-F]{2}){5,16}", options.isd))):
         parser.error("check the binary, ISD AID and key version")
     with tempfile.TemporaryDirectory() as directory:
-        for kind in ("private", "public"):
+        if not options.cleanup:
+            for name, aid in (("APPLET_AID", APP), ("LOAD_FILE_AID", PACKAGE)):
+                if os.environ.get(name, aid).upper() != aid:
+                    parser.error(f"{name} must match the bundled HelloWorld CAP")
+            options.cap = Path(directory) / "helloworld.cap"
+            shutil.copyfile(os.environ.get("CAP_FILE") or CAP, options.cap)
+            if hashlib.sha256(options.cap.read_bytes()).hexdigest() != (
+                    "728ea21d93b4306c29b779c033a1081659ed0e69eeb1077de80481d8f9652d97"):
+                parser.error("unexpected CAP file; use the bundled HelloWorld CAP")
+        key_files = () if options.cleanup or options.flow == "install" else ("private", "public")
+        for kind in key_files:
             filename = f"ecc_{kind}_key_test.pem"
             fixture = HERE / filename
             if not fixture.exists():
                 fixture = HERE.parents[2] / "globalplatform" / "src" / filename
-            shutil.copyfile(fixture, Path(directory) / f"{kind}.pem")
+            shutil.copyfile(os.environ.get(f"ECC_{kind.upper()}_KEY") or fixture, Path(directory) / f"{kind}.pem")
         client = Client(str(Path(binary).resolve()), directory)
         try:
             execute(client, options)
