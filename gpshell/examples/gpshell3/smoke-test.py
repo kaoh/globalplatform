@@ -211,6 +211,18 @@ class Run:
         self.record["created"].extend(items)
         self.save()
 
+    def matches_journal(self, item, entry):
+        saved = self.record.get("entries", {}).get(str(item))
+        if entry == saved:
+            return True
+        # Both domain examples authenticate with the newly installed key before
+        # claiming the CAP. Older journals have only the latter checkpoint.
+        return (item == SD and isinstance(saved, dict) and saved.get("aid") == SD
+                and saved.get("lifeCycle") == "selectable"
+                and (self.record.get("domainPersonalized") is True
+                     or {PACKAGE, APP}.issubset(self.record["pending"]))
+                and entry == dict(saved, lifeCycle="personalized"))
+
     def cleanup(self):
         baseline = self.record["baseline"]
         validate_baseline(baseline)
@@ -224,7 +236,7 @@ class Run:
             check_cleanup_inventory(state, baseline, created)
             for owned in created:
                 entry = test_entry(state, owned)
-                if entry and entry != self.record.get("entries", {}).get(str(owned)):
+                if entry and not self.matches_journal(owned, entry):
                     raise CardError("Test entry no longer matches journal; stopping before deletion")
             if item not in created:
                 continue
@@ -249,6 +261,7 @@ class Run:
             state = inventory(self.client)
         if state != baseline:
             raise CardError("Final registry or key inventory differs from baseline")
+        self.record.pop("domainPersonalized", None)
         self.record.update(pending=[], created=[], entries={})
         self.save()
 

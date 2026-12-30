@@ -46,7 +46,7 @@ class SmokeTest(unittest.TestCase):
         for flow, targets in (("install", []), ("dap", [(smoke.SD,)]),
                               ("dm", [(0x70,), (0x71,), (smoke.SD,)])):
             with self.subTest(flow=flow):
-                run = Mock()
+                run = Mock(record={})
                 smoke.EXAMPLES[flow](run, smoke.CAP)
                 self.assertEqual([call.args[0] for call in run.create.call_args_list],
                                  targets + [(smoke.PACKAGE, smoke.APP)])
@@ -151,6 +151,42 @@ printf '{"ok":true,"result":%s}\\n' "$data"
         self.assertEqual(len(operations), 2)
         self.assertEqual(state, BASE)
         self.assertEqual(record["pending"], [])
+
+    def test_personalized_domain_recovery(self):
+        domain = dict(aid=smoke.SD, associatedSecurityDomainAid="ISD",
+                      lifeCycle="selectable", privileges="sd,mandated-dap")
+        for scenario in ("old journal", "new checkpoint", "changed privileges",
+                         "changed parent", "locked", "no checkpoint", "unconfirmed"):
+            with self.subTest(scenario=scenario):
+                state = copy.deepcopy(BASE)
+                entry = dict(domain, lifeCycle="personalized")
+                state["applications"][smoke.SD] = entry
+                record = dict(baseline=BASE, entries={smoke.SD: domain}, created=[smoke.SD],
+                              pending=[smoke.SD, smoke.PACKAGE, smoke.APP])
+                if scenario == "new checkpoint":
+                    record.update(pending=[smoke.SD], domainPersonalized=True)
+                elif scenario == "changed privileges":
+                    entry["privileges"] = "sd"
+                elif scenario == "changed parent":
+                    entry["associatedSecurityDomainAid"] = "OTHER"
+                elif scenario == "locked":
+                    entry["lifeCycle"] = "locked"
+                elif scenario == "no checkpoint":
+                    record["pending"] = [smoke.SD]
+                elif scenario == "unconfirmed":
+                    record["created"] = []
+                client = Mock()
+                client.call.return_value = {"statusWord": "9000"}
+                run = smoke.Run(client, None, {}, "", record)
+                with patch.object(run, "open"), patch.object(run, "save"), \
+                        patch.object(smoke, "inventory", side_effect=[state, BASE]):
+                    if scenario in ("old journal", "new checkpoint"):
+                        run.cleanup()
+                        client.call.assert_called_once_with("apdu", apdu="80E400000A4F08" + smoke.SD + "00")
+                    else:
+                        with self.assertRaises(smoke.CardError):
+                            run.cleanup()
+                        client.call.assert_not_called()
 
     def test_unknown_changes_block_all_deletion(self):
         for change in ("unknown app", "missing original", "new key index", "extra module",
