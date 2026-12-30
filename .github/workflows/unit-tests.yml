@@ -10,6 +10,17 @@ permissions:
   contents: read
 
 jobs:
+  windows-hardware-script:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test native hardware suite without a card
+        shell: powershell
+        run: |
+          & ./gpshell/examples/gpshell3/run-examples.bat --help
+          if ($LASTEXITCODE -ne 0) { throw "Windows launcher failed" }
+          & ./gpshell/tests/test_windows_examples.ps1
+
   unit-tests:
     name: Linux / OpenSSL ${{ matrix.openssl }}
     runs-on: ubuntu-24.04

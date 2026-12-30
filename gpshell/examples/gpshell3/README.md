@@ -12,7 +12,7 @@ For the Bash examples, run the three test cases in order with:
 GPSHELL3_BIN="$KIT/bin/gpshell3" bash "$KIT/share/doc/gpshell3/examples/gpshell3/run-examples.sh"
 ```
 
-On Windows 11 install Git for Windows and make `jq.exe` available on PATH.
+On Windows 11 the suite uses the built-in Windows PowerShell and the bundled GPShell3 executable.
 Extract the complete ZIP. From its `gpshell-3.1.0` folder, run in PowerShell
 or Command Prompt:
 
@@ -20,15 +20,18 @@ or Command Prompt:
 .\doc\examples\gpshell3\run-examples.bat
 ```
 
-The batch file starts the same Bash suite with the packaged GPShell3 executable.
+The batch file starts `run-examples.ps1` for install, ECC DAP and delegated management.
+Use `-Reader "Name"` to select a contact reader when multiple cards are present.
 Use `--help` to check the launcher without contacting a card.
 
-This suite uses Bash, jq and the OpenSSL command-line tool. It asks once for
+The Linux suite uses Bash, jq and the OpenSSL command-line tool. Both suites ask for
 the contact card and its SCP03 key. Keep the card in the same reader and
 use it exclusively for the duration. Each script checks the inventory,
 runs its own commands and removes its own additions after successful installation.
-An error stops the suite. A shell run leaves no recovery journal. Review
+An error stops the suite. Neither suite writes a recovery journal. Review
 any remaining objects before starting again.
+
+### Optional journal-based Python runner
 
 Use Python 3 with the candidate GPShell3 binary. Disconnect the YubiKey and insert
 the J3R452 in the contact reader. The runner opens the first reader with a card
