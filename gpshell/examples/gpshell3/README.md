@@ -21,9 +21,16 @@ The key is entered privately at the terminal. Use only one process with this car
 python3 smoke-test.py --binary /path/to/gpshell3 --scp 03
 ```
 
-On Windows 11 run the same command with `py -3` and the path to the native
-`gpshell3.exe`. Run from a writable directory and pass the script path when the
-examples are installed elsewhere. Inspect the displayed inventory before typing RUN.
+On Windows 11, extract the complete static ZIP. From the extracted
+`gpshell-3.1.0` directory, run this command in PowerShell:
+
+```powershell
+py -3 .\doc\examples\gpshell3\smoke-test.py --binary .\bin\gpshell3.exe --scp 03
+```
+
+Use a writable working directory for the cleanup journal. Check the detected
+reader and key version before authentication, then inspect the displayed
+inventory before typing RUN.
 Declare any known factory application individually with `--factory-app AID`.
 The default sequence installs and removes HelloWorld, verifies ECC DAP loading,
 and uses ECC delegated-management tokens. Each phase ends with a fresh ISD
