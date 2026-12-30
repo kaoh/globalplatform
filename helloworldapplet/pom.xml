@@ -39,7 +39,7 @@
                             </execution>
                         </executions>
                         <configuration>
-                            <tasks>
+                            <target>
                                 <echo message="Transforming for Cyberflex"/>
                                 <java jar="${jc.home}/lib/captransf.jar"
                                       failonerror="true" fork="true">
@@ -51,7 +51,7 @@
                                     <arg value="-noint" />
                                     <arg value="target/${project.artifactId}.cap" />
                                 </java>
-                            </tasks>
+                            </target>
                         </configuration>
                     </plugin>
                 </plugins>
@@ -101,7 +101,7 @@
                         </executions>
                         <!-- Convert to cap file -->
                         <configuration>
-                            <tasks>
+                            <target>
                                 <echo message="Converting to CAP file"/>
                                 <java classname="com.sun.javacard.converter.Main"
                                       failonerror="true" fork="true">
@@ -126,7 +126,7 @@
                                         <include name="**/*.cap"/>
                                     </fileset>
                                 </copy>
-                            </tasks>
+                            </target>
                         </configuration>
                     </plugin>
                 </plugins>
@@ -178,7 +178,7 @@
                 </executions>
 				<!-- Convert to cap file -->
                 <configuration>
-                    <tasks>
+                    <target>
                         <echo message="Converting to CAP file" />
                         <java classname="com.sun.javacard.converter.Converter"
 							failonerror="true" fork="true">
@@ -209,7 +209,7 @@
                                 <include name="**/*.cap" />
                             </fileset>
                         </copy>
-                    </tasks>
+                    </target>
                 </configuration>
             </plugin>
             <plugin>
