@@ -27,7 +27,13 @@ def dap(run, cap):
     open_test_domain(run, "dap-verif,mandated-dap")
     run.client.call("put_dap_key", keySetVersion=0, newKeySetVersion=0x73,
                     keyType="ecc", pem="public.pem")
-    run.create((PACKAGE, APP), "install", capFile=str(cap), hash=digest, dap=signature, dapSd=SD)
+    # The ISD manages the load. The DAP block identifies the verifying domain.
+    run.open()
+    print("DAP: loading signed HelloWorld CAP through the ISD", flush=True)
+    run.create((PACKAGE,), "install", loadOnly=True, capFile=str(cap),
+               hash=digest, dap=signature, dapSd=SD)
+    print("DAP: creating HelloWorld instance", flush=True)
+    run.create((APP,), "install", installOnly=True, loadFile=PACKAGE, module=APP, applet=APP)
 
 
 def dm(run, cap):

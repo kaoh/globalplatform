@@ -328,6 +328,8 @@ def execute(client, options):
             run.phase(flow)
     if journal.exists():
         journal.unlink()
+    if options.cleanup:
+        print("Cleanup passed: original authenticated inventory restored; journal removed.")
 
 
 def main():

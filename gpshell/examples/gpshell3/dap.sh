@@ -53,11 +53,13 @@ HASH="$("$GPSHELL3_BIN" hash --sha256 "$CAP_FILE" | tr -d '\n')"
 DAP_SIG="$("$GPSHELL3_BIN" sign-dap ecc "$HASH" "$ECC_PRIVATE_KEY" | tr -d '\n')"
 
 # test_install_helloworld_with_dap
-card --sd "$SD_AID" --kv 1 --key "$SD_KEY" install \
+card install --load-only \
     --hash "$HASH" \
     --dap "$DAP_SIG" \
     --dap-sd "$SD_AID" \
     "$CAP_FILE"
+
+card install --install-only --load-file "$LOAD_FILE_AID" --module "$APPLET_AID" --applet "$APPLET_AID"
 
 check_installed dap
 

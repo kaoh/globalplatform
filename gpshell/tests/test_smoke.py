@@ -43,7 +43,7 @@ class SmokeTest(unittest.TestCase):
                 hidden.assert_called_once()
 
     def test_examples_create_expected_objects(self):
-        for flow, targets in (("install", []), ("dap", [(smoke.SD,)]),
+        for flow, targets in (("install", []),
                               ("dm", [(0x70,), (0x71,), (smoke.SD,)])):
             with self.subTest(flow=flow):
                 run = Mock(record={})
@@ -52,9 +52,22 @@ class SmokeTest(unittest.TestCase):
                                  targets + [(smoke.PACKAGE, smoke.APP)])
                 install = run.create.call_args
                 self.assertEqual(install.args[1], "install")
-                expected = {"dap": {"dap", "dapSd", "hash"},
-                            "dm": {"loadToken", "installToken", "hash"}}
+                expected = {"dm": {"loadToken", "installToken", "hash"}}
                 self.assertEqual(set(install.kwargs), {"capFile"} | expected.get(flow, set()))
+
+    def test_dap_issuer_load_and_separate_instance(self):
+        run = Mock(record={})
+        smoke.EXAMPLES["dap"](run, smoke.CAP)
+        calls = run.method_calls
+        load = run.create.call_args_list[1]
+        self.assertEqual(load.args, ((smoke.PACKAGE,), "install"))
+        self.assertTrue(load.kwargs["loadOnly"])
+        self.assertEqual(load.kwargs["dapSd"], smoke.SD)
+        self.assertIn("dap", load.kwargs)
+        create_indices = [i for i, c in enumerate(calls) if c[0] == "create"]
+        self.assertEqual(calls[create_indices[1] - 1], ("open", (), {}))
+        run.create.assert_called_with((smoke.APP,), "install", installOnly=True,
+                                      module=smoke.APP, applet=smoke.APP, loadFile=smoke.PACKAGE)
 
     @unittest.skipIf(os.name == "nt", "POSIX shell entry points")
     def test_shell_suite_stops_on_reserved_aid(self):
