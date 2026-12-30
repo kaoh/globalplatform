@@ -6,6 +6,19 @@ Do not run these scripts against a production card or an unknown card. Confirm t
 
 ## J3R452 contact release test
 
+For the Bash examples, run the three test cases in order with:
+
+```sh
+GPSHELL3_BIN="$KIT/bin/gpshell3" bash "$KIT/share/doc/gpshell3/examples/gpshell3/run-examples.sh"
+```
+
+This suite uses Bash, jq and the OpenSSL command-line tool. It asks once for
+the contact card and its SCP03 key. Keep the card in the same reader and
+use it exclusively for the duration. Each script checks the inventory,
+runs its own commands and removes its own additions after successful installation.
+An error stops the suite. A shell run leaves no recovery journal. Review
+any remaining objects before starting again.
+
 Use Python 3 with the candidate GPShell3 binary. Disconnect the YubiKey and insert
 the J3R452 in the contact reader. The runner opens the first reader with a card
 without authenticating, reads the selected ISD and checks the available key
@@ -94,17 +107,10 @@ Run the scripts from `gpshell/examples/gpshell3` unless you set all paths explic
 
 ### `install.sh`, `dap.sh` and `dm.sh`
 
-Each script runs the corresponding example in `j3r452_examples.py` through the
-same protected session, journal and cleanup used by the full J3R452 test.
-For example, `sh dap.sh --reader "My contact reader"` runs only ECC DAP.
-On Windows use the PowerShell command above with `--flow dap`.
-All three accept the runner options, including `--binary` and `--journal`.
-
-The install example loads HelloWorld. DAP creates a temporary Security Domain,
-installs its verification key and loads the signed CAP. Delegated management
-creates temporary token and receipt keys and installs HelloWorld using signed
-tokens. After each example the runner verifies installation, removes confirmed
-test objects and compares the inventory with the original snapshot.
+Run a single example with `bash install.sh`, `bash dap.sh` or `bash dm.sh`.
+Use `--reader "My contact reader"` to select a reader explicitly.
+The separate Python hardware check above provides journal-based recovery
+and also runs in native Windows PowerShell.
 
 `GPSHELL3_BIN` selects the executable. `CAP_FILE` may point to a copy of the
 bundled CAP. The protected examples require its exact digest and HelloWorld
