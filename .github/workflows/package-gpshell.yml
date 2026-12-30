@@ -282,6 +282,14 @@ jobs:
           if ((Get-FileHash $runner).Hash -ne (Get-FileHash gpshell/examples/gpshell3/run-examples.ps1).Hash) {
             throw "Static ZIP contains an unexpected J3R452 runner"
           }
+          $cap = Join-Path $examples 'helloworld.cap'
+          $pem = Join-Path $examples 'ecc_private_key_test.pem'
+          $hash = & $zipExe.FullName hash --sha256 $cap
+          if ($LASTEXITCODE -ne 0) { throw "Hashing packaged CAP failed" }
+          $signature = & $zipExe.FullName sign-dap ecc $hash $pem
+          if ($LASTEXITCODE -ne 0 -or $signature -notmatch '^[0-9A-Fa-f]+$') {
+            throw "ECC signing with the absolute Windows PEM path failed"
+          }
           $suite = Join-Path $examples 'run-examples.bat'
           & $suite --help
           if ($LASTEXITCODE -ne 0) { throw "Packaged PowerShell suite launcher failed" }
