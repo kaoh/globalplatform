@@ -70,15 +70,54 @@ class Client:
         self.process.stdout.close()
 
 
-def identity(client, reader):
-    session = client.call("open_session", reader=reader)
-    if session.get("reader") != reader or session.get("authenticated") is not False:
+def open_read_only(client, reader):
+    session = client.call("open_session", **({"reader": reader} if reader else {}))
+    if not session.get("reader") or (reader and session["reader"] != reader) or session.get("authenticated") is not False:
         raise CardError("Unexpected reader or session")
+    return session
+
+
+def fingerprint(client):
     card = client.call("cplc")["cplc"]
     serial = card["icSerialNumber"].upper()
     if not re.fullmatch("[0-9A-F]{8}", serial) or serial in ("00000000", "FFFFFFFF"):
         raise CardError("A distinctive CPLC serial is required")
     return hashlib.sha256(json.dumps(card, sort_keys=True).encode()).hexdigest()
+
+
+def identity(client, reader):
+    open_read_only(client, reader)
+    return fingerprint(client)
+
+
+def discover_profile(client, options):
+    session = open_read_only(client, options.reader)
+    options.reader = session["reader"]
+    selected = session.get("selectedIsd", "").upper()
+    if not re.fullmatch(r"(?:[0-9A-F]{2}){5,16}", selected) or (options.isd and options.isd != selected):
+        raise CardError("Cannot confirm selected ISD AID")
+    options.isd = selected
+    card = fingerprint(client)
+    try:
+        keys = client.call("list_keys")["keys"]
+    except CardError:
+        if options.kv is None:
+            raise CardError("Key metadata unavailable; specify a confirmed --kv") from None
+        print("Key metadata unavailable; using the explicitly supplied version.")
+        return card
+    versions = sorted({key["keySetVersion"] for key in keys})
+    candidates = []
+    for version in versions:
+        auth_keys = [key for key in keys if key["keySetVersion"] == version and key["keyIndex"] in (1, 2, 3)]
+        if (version and sorted(key["keyIndex"] for key in auth_keys) == [1, 2, 3]
+                and all(key["keyType"] == "AES" for key in auth_keys)
+                and {key["keyLength"] for key in auth_keys} in ({16}, {24}, {32})):
+            candidates.append(version)
+    if options.kv is None and len(candidates) == 1:
+        options.kv = candidates[0]
+    if options.kv not in candidates:
+        raise CardError(f"Select a confirmed SCP03 --kv from the matching AES key sets: {candidates}")
+    return card
 
 
 def inventory(client):
@@ -207,9 +246,7 @@ class Run:
 def execute(client, options):
     client.request("initialize", dict(protocolVersion="2025-11-25", capabilities={},
                                       clientInfo=dict(name="gpshell3-smoke", version="1")))
-    if options.reader not in client.call("list_readers")["readers"]:
-        raise CardError("Exact contact reader name required")
-    fingerprint = identity(client, options.reader)
+    fingerprint = discover_profile(client, options)
     journal = options.journal
     if options.cleanup:
         record = json.loads(journal.read_text())
@@ -219,8 +256,8 @@ def execute(client, options):
         raise CardError("Unfinished journal; inspect it and resume with --cleanup")
     else:
         record = dict(card=fingerprint, isd=options.isd, pending=[])
-    print(f"Reader: {options.reader}\nCard fingerprint: {fingerprint}\nISD: {options.isd}")
-    if input("Confirm the J3R452, its SCP03 profile and key version. Type J3R452: ") != "J3R452":
+    print(f"Reader: {options.reader}\nCard fingerprint: {fingerprint}\nISD: {options.isd}\nSCP03 key version: {options.kv}")
+    if input("Confirm the contact reader, J3R452, SCP03 profile and key version. Type J3R452: ") != "J3R452":
         raise CardError("Cancelled")
     key = getpass.getpass("Confirmed SCP03 ISD key (shared ENC/MAC/DEK, hex): ")
     if not re.fullmatch(r"(?:[0-9a-fA-F]{32}|[0-9a-fA-F]{48}|[0-9a-fA-F]{64})", key):
@@ -257,9 +294,9 @@ def execute(client, options):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--reader", required=True, help="exact contact reader name")
-    parser.add_argument("--isd", required=True, type=str.upper, help="confirmed ISD AID")
-    parser.add_argument("--kv", required=True, type=lambda s: int(s, 0))
+    parser.add_argument("--reader", help="exact contact reader name")
+    parser.add_argument("--isd", type=str.upper, help="confirmed ISD AID")
+    parser.add_argument("--kv", type=lambda s: int(s, 0))
     parser.add_argument("--scp", required=True, choices=["03"], help="confirmed test SD profile")
     parser.add_argument("--factory-app", action="append", default=[], help="known factory application AID")
     parser.add_argument("--flow", choices=["all", "install", "dap", "dm"], default="all")
@@ -268,7 +305,8 @@ def main():
     parser.add_argument("--binary", default=os.environ.get("GPSHELL3_BIN", "gpshell3"))
     options = parser.parse_args()
     binary = shutil.which(options.binary)
-    if not binary or not 0 <= options.kv <= 255 or not re.fullmatch(r"(?:[0-9A-F]{2}){5,16}", options.isd):
+    if (not binary or (options.kv is not None and not 1 <= options.kv <= 255)
+            or (options.isd and not re.fullmatch(r"(?:[0-9A-F]{2}){5,16}", options.isd))):
         parser.error("check the binary, ISD AID and key version")
     with tempfile.TemporaryDirectory() as directory:
         for kind in ("private", "public"):

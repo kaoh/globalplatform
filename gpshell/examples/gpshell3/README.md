@@ -6,14 +6,19 @@ Do not run these scripts against a production card or an unknown card. Confirm t
 
 ## J3R452 contact release test
 
-Use Python 3 and the candidate GPShell3 binary. Disconnect the YubiKey and use the exact
-contact reader name. Confirm that the card has the factory SCP03 profile with a common
-ENC/MAC/DEK key and that newly created Security Domains inherit that key and version.
-Use only one process with this card. Supply the actual ISD AID and key version for
-your card. The runner asks for the shared key at the terminal.
+Use Python 3 with the candidate GPShell3 binary. Disconnect the YubiKey and insert
+the J3R452 in the contact reader. The runner opens the first reader with a card
+without authenticating, reads the selected ISD and checks the available key
+metadata. It selects a unique AES ENC/MAC/DEK key-set version and displays the
+reader, card fingerprint, ISD and version for confirmation. Use `--reader` to
+choose a particular contact reader and `--kv` to select a confirmed version
+when multiple matching sets exist or the card restricts metadata access.
+`--isd` can verify an expected ISD. Confirm the shared factory key and the
+inheritance profile for newly created Security Domains before proceeding.
+The key is entered privately at the terminal. Use only one process with this card.
 
 ```sh
-python3 smoke-test.py --binary /path/to/gpshell3 --reader "READER NAME" --isd ISD_HEX --kv VERSION --scp 03
+python3 smoke-test.py --binary /path/to/gpshell3 --scp 03
 ```
 
 On Windows 11 run the same command with `py -3` and the path to the native
