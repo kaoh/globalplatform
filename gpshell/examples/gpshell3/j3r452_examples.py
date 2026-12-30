@@ -17,6 +17,8 @@ def open_test_domain(run, privileges):
     key = secrets.token_hex(16)
     run.client.call("put_auth", keySetVersion=0, newKeySetVersion=1, type="aes", key=key)
     run.open(SD, dict(scp="scp03", keySetVersion=1, key=key))
+    run.record["domainPersonalized"] = True
+    run.save()
 
 
 def dap(run, cap):
