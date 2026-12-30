@@ -16,6 +16,28 @@ BASE = dict(applications={}, loadFiles={"FACTORY": {}}, securityDomains={"ISD": 
 
 
 class SmokeTest(unittest.TestCase):
+    def test_profile_discovery(self):
+        aid = "A000000151000000"
+        session = dict(reader="contact", selectedIsd=aid, authenticated=False)
+        keys = [dict(keySetVersion=1, keyIndex=i, keyType="AES", keyLength=16) for i in (1, 2, 3)]
+        def profile(extra=(), kv=None):
+            options = SimpleNamespace(reader=None, isd=None, kv=kv)
+            client = Mock()
+            client.call.side_effect = [session, {"cplc": {"icSerialNumber": "12345678"}},
+                                       {"keys": keys + list(extra)}]
+            smoke.discover_profile(client, options)
+            self.assertEqual(client.call.call_args_list[0].args, ("open_session",))
+            self.assertEqual(client.call.call_args_list[0].kwargs, {})
+            return options
+        result = profile()
+        self.assertEqual((result.reader, result.isd, result.kv), ("contact", aid, 1))
+        second_set = [dict(key, keySetVersion=2) for key in keys]
+        with self.assertRaises(smoke.CardError):
+            profile(second_set)
+        self.assertEqual(profile(second_set, kv=2).kv, 2)
+        with self.assertRaises(smoke.CardError):
+            profile(kv=3)
+
     def test_collisions(self):
         for group, value in (("applications", smoke.APP), ("loadFiles", smoke.PACKAGE),
                              ("securityDomains", smoke.SD), ("applications", "OTHER")):
