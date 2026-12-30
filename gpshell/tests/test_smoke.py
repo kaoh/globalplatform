@@ -20,6 +20,28 @@ BASE = dict(applications={"EXISTING": {"lifeCycle": "selectable"}}, loadFiles={"
 
 
 class SmokeTest(unittest.TestCase):
+    def test_default_isd_key_requires_confirmation(self):
+        for answer in ("yes", "Ja", "", "?"):
+            with self.subTest(answer=answer), patch("builtins.input", return_value=answer), \
+                    patch.object(smoke.getpass, "getpass") as hidden:
+                if answer in ("yes", "Ja"):
+                    self.assertEqual(smoke.prompt_isd_key(), "404142434445464748494A4B4C4D4E4F")
+                else:
+                    with self.assertRaises(smoke.CardError):
+                        smoke.prompt_isd_key()
+                hidden.assert_not_called()
+
+    def test_custom_isd_key(self):
+        for key in ("ab" * 16, "ab" * 24, "ab" * 32, "", "invalid"):
+            with self.subTest(length=len(key)), patch("builtins.input", return_value="no"), \
+                    patch.object(smoke.getpass, "getpass", return_value=key) as hidden:
+                if key in ("", "invalid"):
+                    with self.assertRaises(smoke.CardError):
+                        smoke.prompt_isd_key()
+                else:
+                    self.assertEqual(smoke.prompt_isd_key(), key)
+                hidden.assert_called_once()
+
     def test_examples_create_expected_objects(self):
         for flow, targets in (("install", []), ("dap", [(smoke.SD,)]),
                               ("dm", [(0x70,), (0x71,), (smoke.SD,)])):
