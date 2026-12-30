@@ -76,8 +76,21 @@ card delete "$APPLET_AID"
 card delete "$LOAD_FILE_AID"
 
 # test_dm_delete_keys
-card del-key --idx 1 --kv 0x70
-card del-key --idx 1 --kv 0x71
+delete_test_key_version() {
+    local version="$1" key_type="$2" command
+    # The J3R452 accepts deletion by version and may return receipt data.
+    # Check that the entire version was empty before this run and contains only our key.
+    jq -e --argjson v "$version" 'all(.keys[]; .keySetVersion != $v)' <<<"$baseline" >/dev/null ||
+        fail "Key version already in baseline"
+    card --output json list-keys | jq -e --argjson v "$version" --arg t "$key_type" '
+        select(.ok) | [.result.keys[] | select(.keySetVersion == $v)] |
+        length == 1 and .[0].keyIndex == 1 and .[0].keyType == $t' >/dev/null ||
+        fail "Unexpected keys in DM test version"
+    printf -v command '80E4008003D201%02X00' "$version"
+    card --output json apdu --auth "$command" | jq -e '.ok and .result.statusWord == "9000"' >/dev/null
+}
+delete_test_key_version 112 "ECC Public Key"
+delete_test_key_version 113 "AES"
 
 # test_dm_delete_sd
 card delete "$SD_AID"
