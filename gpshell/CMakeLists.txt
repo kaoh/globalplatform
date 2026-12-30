@@ -45,8 +45,7 @@ if(WIN32)
   INSTALL(FILES examples/gpshell3/run-examples.bat examples/gpshell3/run-examples.ps1 DESTINATION ${DOCUMENTATION_DIRECTORY}/examples/gpshell3)
 endif()
 
-INSTALL(PROGRAMS examples/gpshell3/smoke-test.py DESTINATION ${DOCUMENTATION_DIRECTORY}/examples/gpshell3)
-INSTALL(FILES examples/gpshell3/j3r452_examples.py examples/gpshell3/README.md
+INSTALL(FILES examples/gpshell3/README.md
   ../globalplatform/src/ecc_public_key_test.pem ../globalplatform/src/ecc_private_key_test.pem
   DESTINATION ${DOCUMENTATION_DIRECTORY}/examples/gpshell3)
 

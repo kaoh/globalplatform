@@ -31,57 +31,11 @@ runs its own commands and removes its own additions after successful installatio
 An error stops the suite. Neither suite writes a recovery journal. Review
 any remaining objects before starting again.
 
-### Optional journal-based Python runner
-
-Use Python 3 with the candidate GPShell3 binary. Disconnect the YubiKey and insert
-the J3R452 in the contact reader. The runner opens the first reader with a card
-without authenticating, reads the selected ISD and checks the available key
-metadata. It selects a unique AES ENC/MAC/DEK key-set version and displays the
-reader, card fingerprint, ISD and version for confirmation. Use `--reader` to
-choose a particular contact reader and `--kv` to select a confirmed version
-when multiple matching sets exist or the card restricts metadata access.
-`--isd` can verify an expected ISD. Confirm the shared factory key and the
-inheritance profile for newly created Security Domains before proceeding.
-Answer `yes` if the card uses the displayed GPShell default for ENC, MAC and DEK.
-Answer `no` to enter a custom shared key with terminal echo disabled. Press Enter to cancel. Use only one process with this card.
-
-```sh
-python3 smoke-test.py --binary /path/to/gpshell3 --scp 03
-```
-
-On Windows 11, extract the complete static ZIP. From the extracted
-`gpshell-3.1.0` directory, run this command in PowerShell:
-
-```powershell
-py -3 .\doc\examples\gpshell3\smoke-test.py --binary .\bin\gpshell3.exe --scp 03
-```
-
-Use a writable working directory for the cleanup journal. Check the detected
-reader and key version before authentication, then inspect the displayed
-inventory before typing RUN.
-The authenticated registry and ISD key metadata become the protected baseline,
-including existing applications, load files, modules and Security Domains.
-The test refuses collisions with its reserved identifiers. Cleanup only deletes
-confirmed test additions whose metadata matches the journal. An unexpected
-inventory change stops cleanup before another deletion. An interrupted or
-partially successful operation without a confirmed creation can require manual
-review; keep the journal and retain exclusive use of the card.
-The default sequence installs and removes HelloWorld, verifies ECC DAP loading,
-and uses ECC delegated-management tokens. Each phase ends with a fresh ISD
-authentication and a comparison against the original registry and key metadata.
-For the DAP smoke test the ISD owns the loaded package and issues the install
-commands. The temporary DAP domain holds the ECC verification key identified
-by the DAP block.
-The temporary DM token and receipt keys occupy previously empty ISD versions
-0x70 and 0x71. The ISD authentication keys remain in place.
-
-A failed or interrupted example leaves its journal for explicit recovery.
-After interruption, keep `j3r452-cleanup.json`, reconnect the same card and
-repeat the command with `--cleanup`. The journal contains the card fingerprint,
-original inventory and test objects. A failed authentication requires operator
-review before a new invocation. Use `--flow install|dap|dm` to run a single phase.
-SCP04 and SCP11a are covered by cardless tests for this release. The hardware
-suite uses the contact reader exclusively.
+Confirm the reader, J3R452 and shared SCP03 key, then inspect the displayed
+registry and ISD key metadata before typing `RUN`. The suite refuses occupied
+test AIDs and DM key versions 0x70 and 0x71. For DAP the ISD loads the
+package and the temporary DAP domain holds the ECC verification key.
+SCP04 and SCP11a are covered by cardless tests for this release.
 
 ## Directory Contents
 
@@ -126,8 +80,6 @@ Run the scripts from `gpshell/examples/gpshell3` unless you set all paths explic
 
 Run a single example with `bash install.sh`, `bash dap.sh` or `bash dm.sh`.
 Use `--reader "My contact reader"` to select a reader explicitly.
-The separate Python hardware check above provides journal-based recovery
-and also runs in native Windows PowerShell.
 
 `GPSHELL3_BIN` selects the executable. `CAP_FILE` may point to a copy of the
 bundled CAP. The protected examples require its exact digest and HelloWorld

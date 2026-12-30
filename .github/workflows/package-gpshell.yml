@@ -277,15 +277,12 @@ jobs:
           $zipExe = Get-ChildItem $zipDir -Recurse -Filter "gpshell3.exe" | Select-Object -First 1
           if (-not $zipExe) { throw "gpshell3.exe not found in static ZIP" }
           & $zipExe.FullName --help
-          $runner = Join-Path $zipExe.Directory.Parent.FullName 'doc/examples/gpshell3/smoke-test.py'
-          if ((Get-FileHash $runner).Hash -ne (Get-FileHash gpshell/examples/gpshell3/smoke-test.py).Hash) {
+          $examples = Join-Path $zipExe.Directory.Parent.FullName 'doc/examples/gpshell3'
+          $runner = Join-Path $examples 'run-examples.ps1'
+          if ((Get-FileHash $runner).Hash -ne (Get-FileHash gpshell/examples/gpshell3/run-examples.ps1).Hash) {
             throw "Static ZIP contains an unexpected J3R452 runner"
           }
-          py -3 $runner --help
-          if ($LASTEXITCODE -ne 0) { throw "Packaged J3R452 runner failed to start" }
-          py -3 gpshell/tests/test_smoke.py
-          if ($LASTEXITCODE -ne 0) { throw "J3R452 runner unit tests failed" }
-          $suite = Join-Path (Split-Path $runner) 'run-examples.bat'
+          $suite = Join-Path $examples 'run-examples.bat'
           & $suite --help
           if ($LASTEXITCODE -ne 0) { throw "Packaged PowerShell suite launcher failed" }
           $zipDmScript = Get-ChildItem $zipDir -Recurse -Filter "dm.sh" | Select-Object -First 1
