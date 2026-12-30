@@ -128,6 +128,38 @@ and `globalplatform.dll` for runtime loading. It does not need `zlib.lib`:
 consumers link GlobalPlatform, while its runtime dependencies are distributed
 as DLLs. Do not add an unnecessary zlib import library to the SDK.
 
+### Native dependency CVEs
+
+The package jobs record a CycloneDX inventory for each static and dynamic
+GPShell build and each Windows SDK architecture. The inventories cover
+OpenSSL, zlib, bundled MiniZip, cJSON when building GPShell, and Linux
+PC/SC Lite. Windows ZIP checks compare OpenSSL and zlib DLL version strings
+with the selected headers. The Linux inventories retain Ubuntu source package
+revisions for matching distribution security updates.
+
+Review the package run's `native-cve-reports` artifact and job summary before
+tagging. Scanner and inventory errors fail packaging. Vulnerability matches
+are reported for maintainer review. Each published platform inventory is
+included in the release's `SHA256SUMS`.
+
+The **Native dependency CVEs** workflow checks the latest stable GitHub
+release every Monday at 06:27 UTC and supports manual dispatch. High or
+Critical findings fail the weekly check after all reports are generated.
+The scanner refreshes its vulnerability database on each run. Its JSON
+reports identify the dependency, advisory, severity and available fixes.
+Review upstream matches against vendor backports and the code actually
+shipped. The inventory covers the project libraries listed above. Operating
+system frameworks, system runtimes and build tools have their own update
+channels.
+
+Release 3.0.0 predates these inventories. Its fallback is bound to the
+published checksum manifest and all nine binary asset digests. The Linux
+binaries identify OpenSSL 3.0.2 and zlib 1.2.11, and the AppImage bundles
+PC/SC Lite 1.9.5. Windows ships OpenSSL 3.6.3 and zlib 1.3.1. The macOS
+binary identifies OpenSSL 3.6.3 and records a system zlib interface version
+of 1.2.12. These historical upstream versions alone cannot establish Ubuntu
+backport status or the system library version on an installed Mac.
+
 ### SignPath Test Configuration
 
 The regular GPShell Windows request signs the packaged executables and DLLs.

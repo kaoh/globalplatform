@@ -13,7 +13,7 @@ jobs:
   windows-hardware-script:
     runs-on: windows-2022
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Test native hardware suite without a card
         shell: powershell
         run: |
@@ -31,7 +31,7 @@ jobs:
     env:
       EXPECTED_OPENSSL: ${{ matrix.openssl }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Install build dependencies
         run: |
@@ -103,16 +103,15 @@ jobs:
       matrix:
         include:
           - {os: ubuntu-latest, arch: x64}
-          - {os: macos-latest, arch: arm64}
           - {os: windows-2022, arch: x64}
           - {os: windows-2022, arch: x86}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: 3.0.0
           path: abi-baseline
-      - uses: ilammy/msvc-dev-cmd@v1
+      - uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1.13.0
         if: runner.os == 'Windows'
         with:
           arch: ${{ matrix.arch }}
@@ -141,7 +140,19 @@ jobs:
   macos-cardless:
     runs-on: macos-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: 3.0.0
+          path: abi-baseline
+      - name: Compare Unix SDK layouts
+        run: |
+          for tree in abi-baseline .; do
+            cc -I"$tree/globalplatform/src" -I"$tree/globalplatform/src/pcsclite-includes" \
+              globalplatform/tests/scp04_abi.c -o probe
+            ./probe > "$tree/layout.txt"
+          done
+          diff -u abi-baseline/layout.txt layout.txt
       - run: brew install cmocka pkg-config openssl@3 pandoc pcsc-lite
       - run: |
           export PKG_CONFIG_PATH="$(brew --prefix pcsc-lite)/lib/pkgconfig"
