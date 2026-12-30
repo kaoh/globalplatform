@@ -10,7 +10,7 @@ from zipfile import ZipFile
 
 VENDORS = {
     "openssl": "openssl", "zlib": "zlib", "pcsc-lite": "muscle",
-    "cjson": "cjson_project", "minizip": "minizip_project",
+    "cjson": "davegamble", "minizip": "minizip_project",
 }
 ROOT = Path(__file__).resolve().parents[2]
 
