@@ -55,6 +55,9 @@ review; keep the journal and retain exclusive use of the card.
 The default sequence installs and removes HelloWorld, verifies ECC DAP loading,
 and uses ECC delegated-management tokens. Each phase ends with a fresh ISD
 authentication and a comparison against the original registry and key metadata.
+For the DAP smoke test the ISD owns the loaded package and issues the install
+commands. The temporary DAP domain holds the ECC verification key identified
+by the DAP block.
 The temporary DM token and receipt keys occupy previously empty ISD versions
 0x70 and 0x71. The ISD authentication keys remain in place.
 
