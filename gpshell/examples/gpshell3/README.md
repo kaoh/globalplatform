@@ -12,6 +12,17 @@ For the Bash examples, run the three test cases in order with:
 GPSHELL3_BIN="$KIT/bin/gpshell3" bash "$KIT/share/doc/gpshell3/examples/gpshell3/run-examples.sh"
 ```
 
+On Windows 11 install Git for Windows and make `jq.exe` available on PATH.
+Extract the complete ZIP. From its `gpshell-3.1.0` folder, run in PowerShell
+or Command Prompt:
+
+```powershell
+.\doc\examples\gpshell3\run-examples.bat
+```
+
+The batch file starts the same Bash suite with the packaged GPShell3 executable.
+Use `--help` to check the launcher without contacting a card.
+
 This suite uses Bash, jq and the OpenSSL command-line tool. It asks once for
 the contact card and its SCP03 key. Keep the card in the same reader and
 use it exclusively for the duration. Each script checks the inventory,

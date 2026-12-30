@@ -285,6 +285,9 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "Packaged J3R452 runner failed to start" }
           py -3 gpshell/tests/test_smoke.py
           if ($LASTEXITCODE -ne 0) { throw "J3R452 runner unit tests failed" }
+          $suite = Join-Path (Split-Path $runner) 'run-examples.bat'
+          & $suite --help
+          if ($LASTEXITCODE -ne 0) { throw "Packaged Bash suite launcher failed" }
           $zipDmScript = Get-ChildItem $zipDir -Recurse -Filter "dm.sh" | Select-Object -First 1
           if (-not $zipDmScript) { throw "dm.sh not found in static ZIP examples" }
           $zipLegacyList = Get-ChildItem $zipDir -Recurse -Filter "list.txt" | Select-Object -First 1

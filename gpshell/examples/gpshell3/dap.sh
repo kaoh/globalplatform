@@ -49,8 +49,8 @@ card --sd "$SD_AID" --kv 1 --key "$SD_KEY" \
     put-dap-key --kv 0 --new-kv 0x73 --key-type ecc "$ECC_PUBLIC_KEY"
 
 # test_dap_calculate_helloworld_ecc_dap
-HASH="$("$GPSHELL3_BIN" hash --sha256 "$CAP_FILE" | tr -d '\n')"
-DAP_SIG="$("$GPSHELL3_BIN" sign-dap ecc "$HASH" "$ECC_PRIVATE_KEY" | tr -d '\n')"
+HASH="$("$GPSHELL3_BIN" hash --sha256 "$CAP_FILE" | tr -d '\r\n')"
+DAP_SIG="$("$GPSHELL3_BIN" sign-dap ecc "$HASH" "$ECC_PRIVATE_KEY" | tr -d '\r\n')"
 
 # test_install_helloworld_with_dap
 card install --load-only \

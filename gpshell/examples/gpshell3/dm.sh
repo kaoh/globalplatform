@@ -54,13 +54,13 @@ card --sd "$SD_AID" --scp 3 --sec mac \
     put-auth --kv 0 --new-kv 1 --type aes --key "$SD_KEY"
 
 # test_dm_calculate_load_token_ecc
-HASH="$("$GPSHELL3_BIN" hash --sha256 "$CAP_FILE" | tr -d '\n')"
+HASH="$("$GPSHELL3_BIN" hash --sha256 "$CAP_FILE" | tr -d '\r\n')"
 LOAD_TOKEN="$("$GPSHELL3_BIN" sign-load-token \
-    "$CAP_FILE" "$SD_AID" "$HASH" "$ECC_PRIVATE_KEY" | tr -d '\n')"
+    "$CAP_FILE" "$SD_AID" "$HASH" "$ECC_PRIVATE_KEY" | tr -d '\r\n')"
 
 # test_dm_calculate_install_token_ecc
 INSTALL_TOKEN="$("$GPSHELL3_BIN" sign-install-token \
-    "$LOAD_FILE_AID" "$APPLET_AID" "$APPLET_AID" "$ECC_PRIVATE_KEY" | tr -d '\n')"
+    "$LOAD_FILE_AID" "$APPLET_AID" "$APPLET_AID" "$ECC_PRIVATE_KEY" | tr -d '\r\n')"
 
 # test_dm_install_helloworld_with_tokens_ecc
 card --sd "$SD_AID" --kv 1 --key "$SD_KEY" install \
