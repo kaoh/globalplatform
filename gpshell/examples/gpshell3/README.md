@@ -15,7 +15,8 @@ choose a particular contact reader and `--kv` to select a confirmed version
 when multiple matching sets exist or the card restricts metadata access.
 `--isd` can verify an expected ISD. Confirm the shared factory key and the
 inheritance profile for newly created Security Domains before proceeding.
-The key is entered privately at the terminal. Use only one process with this card.
+Answer `yes` if the card uses the displayed GPShell default for ENC, MAC and DEK.
+Answer `no` to enter a custom shared key with terminal echo disabled. Press Enter to cancel. Use only one process with this card.
 
 ```sh
 python3 smoke-test.py --binary /path/to/gpshell3 --scp 03

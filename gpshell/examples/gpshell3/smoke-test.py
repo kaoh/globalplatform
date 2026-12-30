@@ -265,6 +265,20 @@ class Run:
         print(f"{flow}: passed; original authenticated inventory restored")
 
 
+def prompt_isd_key():
+    default_key = "404142434445464748494A4B4C4D4E4F"
+    choice = input(f"Does this card use the GPShell default SCP03 ISD key {default_key} "
+                   "for ENC/MAC/DEK? [yes/no, Enter to cancel]: ").strip().lower()
+    if choice in ("yes", "y", "ja", "j"):
+        return default_key
+    if choice not in ("no", "n", "nein"):
+        raise CardError("Cancelled")
+    key = getpass.getpass("Custom shared SCP03 ISD key (hex, input hidden): ")
+    if not re.fullmatch(r"(?:[0-9a-fA-F]{32}|[0-9a-fA-F]{48}|[0-9a-fA-F]{64})", key):
+        raise CardError("Invalid key length or encoding")
+    return key
+
+
 def execute(client, options):
     client.request("initialize", dict(protocolVersion="2025-11-25", capabilities={},
                                       clientInfo=dict(name="gpshell3-smoke", version="1")))
@@ -281,9 +295,7 @@ def execute(client, options):
     print(f"Reader: {options.reader}\nCard fingerprint: {fingerprint}\nISD: {options.isd}\nSCP03 key version: {options.kv}")
     if input("Confirm the contact reader, J3R452, SCP03 profile and key version. Type J3R452: ") != "J3R452":
         raise CardError("Cancelled")
-    key = getpass.getpass("Confirmed SCP03 ISD key (shared ENC/MAC/DEK, hex): ")
-    if not re.fullmatch(r"(?:[0-9a-fA-F]{32}|[0-9a-fA-F]{48}|[0-9a-fA-F]{64})", key):
-        raise CardError("Invalid key length or encoding")
+    key = prompt_isd_key()
     run = Run(client, options, dict(scp="scp03", keySetVersion=options.kv, key=key),
               fingerprint, record)
     run.open()
