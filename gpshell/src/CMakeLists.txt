@@ -64,6 +64,16 @@ IF(WIN32)
     ADD_DEFINITIONS(-DUNICODE -D_UNICODE -DWIN32)
 ENDIF(WIN32)
 
+# OpenSSL's Windows BIO layer resolves OPENSSL_Applink in the host EXE
+# when reading PEM keys through the application's C runtime streams.
+if(MSVC)
+  if(NOT OPENSSL_APPLINK_SOURCE)
+    message(FATAL_ERROR "The OpenSSL development installation must include openssl/applink.c")
+  endif()
+  list(APPEND SOURCES "${OPENSSL_APPLINK_SOURCE}")
+  list(APPEND SOURCES3 "${OPENSSL_APPLINK_SOURCE}")
+endif()
+
 # Ensure we include in-tree GlobalPlatform headers to avoid picking up system-installed ones
 INCLUDE_DIRECTORIES(${PCSC_INCLUDE_DIRS} ${GLOBALPLATFORM_INCLUDE_DIRS} ${CMAKE_SOURCE_DIR}/globalplatform/src)
 
