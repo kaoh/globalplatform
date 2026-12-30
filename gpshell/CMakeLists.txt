@@ -42,7 +42,7 @@ if(gpshell3_example_scripts)
 endif()
 
 if(WIN32)
-  INSTALL(FILES examples/gpshell3/run-examples.bat DESTINATION ${DOCUMENTATION_DIRECTORY}/examples/gpshell3)
+  INSTALL(FILES examples/gpshell3/run-examples.bat examples/gpshell3/run-examples.ps1 DESTINATION ${DOCUMENTATION_DIRECTORY}/examples/gpshell3)
 endif()
 
 INSTALL(PROGRAMS examples/gpshell3/smoke-test.py DESTINATION ${DOCUMENTATION_DIRECTORY}/examples/gpshell3)
