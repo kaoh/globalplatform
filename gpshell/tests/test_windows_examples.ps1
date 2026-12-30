@@ -42,8 +42,13 @@ function Invoke-Gpshell([string[]]$Arguments) {
             if ('--load-only' -notin $Arguments) { $state.applications += @{aid=$appAid} }
             if ($scenario -eq 'foreign') { $state.applications += @{aid='OTHER'} }
             if ($scenario -eq 'failure') { throw 'Simulated failed install' }
-            if ('--load-token' -in $Arguments -and ('--install-token' -notin $Arguments -or $domainAid -notin $Arguments)) {
-                throw 'Missing DM tokens or test domain.'
+            if ('--load-token' -in $Arguments) {
+                if ('--install-token' -notin $Arguments -or $domainAid -notin $Arguments) {
+                    throw 'Missing DM tokens or test domain.'
+                }
+                $state.applications[-1].associatedSecurityDomainAid = $domainAid
+                $state.loadFiles[-1].associatedSecurityDomainAid = $domainAid
+                $state.securityDomains += @{aid=$domainAid}
             }
             if ('--load-only' -in $Arguments -and (Get-Option $Arguments '--dap-sd') -ne $domainAid) {
                 throw 'Invalid DAP domain.'
@@ -53,7 +58,16 @@ function Invoke-Gpshell([string[]]$Arguments) {
         'delete' {
             $target = $Arguments[-1]
             if ($target -notin $appAid,$domainAid,$packageAid) { throw "Unexpected delete target $target" }
-            Remove-AidFromSnapshot $state $target
+            $state.applications = @($state.applications | Where-Object { $_.aid -ne $target })
+            $state.loadFiles = @($state.loadFiles | Where-Object { $_.aid -ne $target })
+            if ($target -eq $packageAid -and 112 -in $state.keys.keySetVersion) {
+                # list-apps stops listing the DM domain as soon as its last child is gone.
+                $state.securityDomains = @($state.securityDomains | Where-Object { $_.aid -ne $domainAid })
+                if ($scenario -eq 'missing domain') {
+                    $state.applications = @($state.applications | Where-Object { $_.aid -ne $domainAid })
+                }
+                if ($scenario -eq 'changed key') { $state.keys[-1].keyIndex = 2 }
+            }
             return
         }
         'apdu' {
@@ -72,7 +86,7 @@ function Invoke-Gpshell([string[]]$Arguments) {
     As-Json @{ok=$true;result=$result}
 }
 
-foreach ($scenario in 'success','collision','key collision','foreign','swap','failure') {
+foreach ($scenario in 'success','collision','key collision','foreign','swap','failure','missing domain','changed key') {
     $state = ConvertFrom-Json $original
     $steps = @()
     if ($scenario -eq 'collision') { $state.loadFiles[0].executableModules = @($appAid) }
@@ -86,6 +100,11 @@ foreach ($scenario in 'success','collision','key collision','foreign','swap','fa
             if ($cmd -notin $steps) { throw "Missing test command $cmd" }
         }
         if (@($steps -eq 'apdu').Count -ne 2) { throw 'Expected two version deletes' }
+    } elseif ($scenario -in 'missing domain','changed key') {
+        if ($message -notlike 'Unexpected inventory*' -or 'apdu' -in $steps -or
+            @($steps -eq 'delete').Count -ne 7) {
+            throw "Failed to stop before DM key deletion for $scenario"
+        }
     } else {
         if (!$message -or 'delete' -in $steps -or 'apdu' -in $steps -or 'del-key' -in $steps) {
             throw "Unsafe handling of $scenario"

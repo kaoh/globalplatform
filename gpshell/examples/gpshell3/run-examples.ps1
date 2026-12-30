@@ -62,9 +62,12 @@ function Get-Inventory {
         securityDomains=$reg.securityDomains; keys=$keys}
 }
 
-function Assert-Inventory($Expected) {
-    if ((As-Json (Get-Inventory)) -cne (As-Json $Expected)) {
-        throw 'Unexpected inventory. Stopping before any further changes.'
+function Assert-Inventory($Expected, [string]$Stage) {
+    $actual = Get-Inventory
+    foreach ($group in 'applications','loadFiles','securityDomains','keys') {
+        if ((As-Json $actual.$group) -cne (As-Json $Expected.$group)) {
+            throw "Unexpected inventory ($group) $Stage. Stopping before any further changes."
+        }
     }
 }
 
@@ -109,6 +112,10 @@ function Assert-Installed($State, $Flow) {
         }
     }
     if ($Flow -eq 'dm') {
+        if ($apps[0].associatedSecurityDomainAid -ne $domainAid -or
+            $packages[0].associatedSecurityDomainAid -ne $domainAid) {
+            throw 'Unexpected DM ownership of the HelloWorld package or instance.'
+        }
         foreach ($v in 112,113) {
             $items = @($remaining.keys | Where-Object { $_.keySetVersion -eq $v })
             $type = if ($v -eq 112) { 'ECC Public Key' } else { 'AES' }
@@ -123,7 +130,7 @@ function Assert-Installed($State, $Flow) {
 
 function Invoke-Example([string]$Flow) {
     Write-Host "Running $Flow"
-    Assert-Inventory $baseline
+    Assert-Inventory $baseline "before $Flow"
     if ((Get-FileHash -LiteralPath $cap -Algorithm SHA256).Hash -ne
         '728ea21d93b4306c29b779c033a1081659ed0e69eeb1077de80481d8f9652d97') { throw 'Unexpected HelloWorld CAP.' }
 
@@ -160,23 +167,26 @@ function Invoke-Example([string]$Flow) {
     Assert-Installed $expected $Flow
     if ($Flow -eq 'dap') { Send-Card ($domainSession + @('del-key','--kv','0x73')) }
     foreach ($aid in $appAid,$packageAid) {
-        Assert-Inventory $expected
+        Assert-Inventory $expected "before deleting $aid"
         Send-Card @('delete',$aid)
         Remove-AidFromSnapshot $expected $aid
     }
     if ($Flow -eq 'dm') {
+        # list-apps derives securityDomains from the ISD and references by installed
+        # content. After the last DM child is gone, the domain itself remains in applications.
+        $expected.securityDomains = @($expected.securityDomains | Where-Object { $_.aid -ne $domainAid })
         foreach ($v in 112,113) {
-            Assert-Inventory $expected
+            Assert-Inventory $expected "before deleting DM key version $v"
             $reply = Read-Result (@(Get-CardArgs) + @('apdu','--auth',('80E4008003D201{0:X2}00' -f $v)))
             if ($reply.statusWord -ne '9000') { throw "Card refused deletion of test version $v." }
             $expected.keys = @($expected.keys | Where-Object { $_.keySetVersion -ne $v })
         }
     }
     if ($Flow -ne 'install') {
-        Assert-Inventory $expected
+        Assert-Inventory $expected "before deleting $domainAid"
         Send-Card @('delete',$domainAid)
     }
-    Assert-Inventory $baseline
+    Assert-Inventory $baseline "after $Flow"
     Write-Host "$Flow passed. Original registry and key metadata verified."
 }
 
