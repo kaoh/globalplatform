@@ -2,6 +2,9 @@
 import copy
 import importlib.util
 from pathlib import Path
+import sys
+import subprocess
+import os
 import tempfile
 import unittest
 from types import SimpleNamespace
@@ -10,12 +13,43 @@ from unittest.mock import Mock, patch
 spec = importlib.util.spec_from_file_location(
     "smoke", Path(__file__).resolve().parents[1] / "examples/gpshell3/smoke-test.py")
 smoke = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(smoke)
+with patch.object(sys, "path", [str(Path(spec.origin).parent), *sys.path]):
+    spec.loader.exec_module(smoke)
 BASE = dict(applications={"EXISTING": {"lifeCycle": "selectable"}}, loadFiles={"FACTORY": {}}, securityDomains={"ISD": {}},
             keys=[dict(keySetVersion=1)])
 
 
 class SmokeTest(unittest.TestCase):
+    def test_examples_create_expected_objects(self):
+        for flow, targets in (("install", []), ("dap", [(smoke.SD,)]),
+                              ("dm", [(0x70,), (0x71,), (smoke.SD,)])):
+            with self.subTest(flow=flow):
+                run = Mock()
+                smoke.EXAMPLES[flow](run, smoke.CAP)
+                self.assertEqual([call.args[0] for call in run.create.call_args_list],
+                                 targets + [(smoke.PACKAGE, smoke.APP)])
+                install = run.create.call_args
+                self.assertEqual(install.args[1], "install")
+                expected = {"dap": {"dap", "dapSd", "hash"},
+                            "dm": {"loadToken", "installToken", "hash"}}
+                self.assertEqual(set(install.kwargs), {"capFile"} | expected.get(flow, set()))
+
+    @unittest.skipIf(os.name == "nt", "POSIX shell entry points")
+    def test_shell_examples_forward_to_protected_runner(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            stub = Path(tmp) / "python3"
+            stub.write_text('#!/bin/sh\nprintf "%s\\n" "$@"\nexit 42\n')
+            stub.chmod(0o755)
+            for flow in smoke.EXAMPLES:
+                result = subprocess.run(["sh", str(smoke.HERE / (flow + ".sh")),
+                                         "--reader", "contact reader"], cwd=tmp,
+                                        env=dict(os.environ, PATH=tmp + os.pathsep + os.environ["PATH"]),
+                                        capture_output=True, text=True)
+                self.assertEqual(result.returncode, 42)
+                self.assertEqual(result.stdout.splitlines(), [
+                    str(smoke.HERE / "smoke-test.py"), "--scp", "03", "--reader",
+                    "contact reader", "--flow", flow])
+
     def test_profile_discovery(self):
         aid = "A000000151000000"
         session = dict(reader="contact", selectedIsd=aid, authenticated=False)

@@ -44,6 +44,7 @@ authentication and a comparison against the original registry and key metadata.
 The temporary DM token and receipt keys occupy previously empty ISD versions
 0x70 and 0x71. The ISD authentication keys remain in place.
 
+A failed or interrupted example leaves its journal for explicit recovery.
 After interruption, keep `j3r452-cleanup.json`, reconnect the same card and
 repeat the command with `--cleanup`. The journal contains the card fingerprint,
 original inventory and test objects. A failed authentication requires operator
@@ -90,31 +91,24 @@ Run the scripts from `gpshell/examples/gpshell3` unless you set all paths explic
 
 ## Script Details
 
-### `install.sh`
+### `install.sh`, `dap.sh` and `dm.sh`
 
-Purpose:
+Each script runs the corresponding example in `j3r452_examples.py` through the
+same protected session, journal and cleanup used by the full J3R452 test.
+For example, `sh dap.sh --reader "My contact reader"` runs only ECC DAP.
+On Windows use the PowerShell command above with `--flow dap`.
+All three accept the runner options, including `--binary` and `--journal`.
 
-- Runs a simple load/install/status/delete lifecycle for `helloworld.cap`.
-- Calls `gpshell3 install "$CAP_FILE"`.
-- Calls `gpshell3 list-apps`.
-- Deletes the applet AID and load-file AID.
+The install example loads HelloWorld. DAP creates a temporary Security Domain,
+installs its verification key and loads the signed CAP. Delegated management
+creates temporary token and receipt keys and installs HelloWorld using signed
+tokens. After each example the runner verifies installation, removes confirmed
+test objects and compares the inventory with the original snapshot.
 
-Inputs and defaults:
-
-- `GPSHELL3_BIN`: `gpshell3`
-- `CAP_FILE`: `helloworld.cap` in this directory
-- `LOAD_FILE_AID`: `D0D1D2D3D4D501`
-- `APPLET_AID`: `D0D1D2D3D4D50101`
-
-Prerequisites and assumptions:
-
-- The CAP file exists and matches the configured AIDs.
-- The card accepts the default `gpshell3` security settings for install and delete.
-- Existing applications with the same AIDs may be overwritten or deleted by the flow.
-
-Outcome:
-
-- On success, the applet is installed, the registry is listed, and both the applet and load file are deleted again. The card should not retain the test applet after the script completes.
+`GPSHELL3_BIN` selects the executable. `CAP_FILE` may point to a copy of the
+bundled CAP. The protected examples require its exact digest and HelloWorld
+AIDs. `ECC_PRIVATE_KEY` and `ECC_PUBLIC_KEY` may select a matching test pair
+for DAP and delegated management.
 
 ### `put-auth.sh`
 
@@ -139,80 +133,6 @@ Prerequisites and assumptions:
 Outcome:
 
 - On success, a temporary AES key version `5` is created and then removed. The script intentionally changes key state during the run.
-
-### `dap.sh`
-
-Purpose:
-
-- Demonstrates Data Authentication Pattern (DAP) verification with ECC keys.
-- Creates a Security Domain with DAP verification and mandated DAP privileges.
-- Personalizes that Security Domain with an AES key.
-- Stores a DAP verification public key.
-- Hashes `helloworld.cap`, signs the hash with the matching ECC private key, installs the CAP with the DAP signature, and then removes the applet, load file, DAP key, and Security Domain.
-
-Inputs and defaults:
-
-- `GPSHELL3_BIN`: `gpshell3`
-- `CAP_FILE`: `helloworld.cap` in this directory
-- `ECC_PUBLIC_KEY`: `../../globalplatform/src/ecc_public_key_test.pem` relative to this directory
-- `ECC_PRIVATE_KEY`: `../../globalplatform/src/ecc_private_key_test.pem` relative to this directory
-- Security Domain AID: `D4D4D4D4D4010101`
-- Security Domain package AID: `A0000001515350`
-- Security Domain module AID: `A000000151535041`
-- Test applet load-file AID: `D0D1D2D3D4D501`
-- Test applet AID: `D0D1D2D3D4D50101`
-- Security Domain AES key: `404142434445464748494A4B4C4D4E40`
-
-Prerequisites and assumptions:
-
-- The card supports installing Security Domains with DAP-related privileges.
-- The card accepts the configured Security Domain package and module AIDs.
-- The CAP file and ECC key pair are available.
-- In this source tree, the checked-in ECC fixture keys are under `globalplatform/src/`. If the script default paths do not exist in your checkout layout, set them explicitly, for example from the repository root:
-
-  ```sh
-  ECC_PUBLIC_KEY="$PWD/globalplatform/src/ecc_public_key_test.pem" \
-  ECC_PRIVATE_KEY="$PWD/globalplatform/src/ecc_private_key_test.pem" \
-  bash gpshell/examples/gpshell3/dap.sh
-  ```
-
-Outcome:
-
-- On success, the script validates an ECC DAP-protected load/install flow. It then deletes the temporary applet, load file, DAP key, and Security Domain.
-
-### `dm.sh`
-
-Purpose:
-
-- Demonstrates delegated management with ECC tokens and an AES receipt key.
-- Provisions a delegated-management token verification key.
-- Provisions a delegated-management receipt key.
-- Creates and personalizes a delegated-management Security Domain.
-- Calculates a CAP hash, signs a load token, signs an install token, installs `helloworld.cap` with those tokens, and then removes the applet, load file, token key, receipt key, and Security Domain.
-
-Inputs and defaults:
-
-- `GPSHELL3_BIN`: `gpshell3`
-- `CAP_FILE`: `helloworld.cap` in this directory
-- `ECC_PUBLIC_KEY`: `../../globalplatform/src/ecc_public_key_test.pem` relative to this directory
-- `ECC_PRIVATE_KEY`: `../../globalplatform/src/ecc_private_key_test.pem` relative to this directory
-- Security Domain AID: `D4D4D4D4D4010101`
-- Security Domain package AID: `A0000001515350`
-- Security Domain module AID: `A000000151535041`
-- Test applet load-file AID: `D0D1D2D3D4D501`
-- Test applet AID: `D0D1D2D3D4D50101`
-- Security Domain AES key: `404142434445464748494A4B4C4D4E40`
-- Receipt key: `101112131415161718191A1B1C1D1E1F202122232425262728292A2B2C2D2E2F`
-
-Prerequisites and assumptions:
-
-- The card supports delegated management, ECC token verification keys, and AES receipt keys.
-- The issuer Security Domain accepts `put-dm-token`, `put-dm-receipt`, Security Domain installation, and cleanup deletes.
-- The CAP file and ECC key pair are available. As with `dap.sh`, set `ECC_PUBLIC_KEY` and `ECC_PRIVATE_KEY` explicitly if the default relative paths do not exist in your checkout.
-
-Outcome:
-
-- On success, the script validates an ECC delegated-management load/install flow. It then deletes the temporary applet, load file, delegated-management keys, and Security Domain.
 
 ### `scp11-cert-creation.sh`
 
