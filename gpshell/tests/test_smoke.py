@@ -11,7 +11,7 @@ spec = importlib.util.spec_from_file_location(
     "smoke", Path(__file__).resolve().parents[1] / "examples/gpshell3/smoke-test.py")
 smoke = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(smoke)
-BASE = dict(applications={}, loadFiles={"FACTORY": {}}, securityDomains={"ISD": {}},
+BASE = dict(applications={"EXISTING": {"lifeCycle": "selectable"}}, loadFiles={"FACTORY": {}}, securityDomains={"ISD": {}},
             keys=[dict(keySetVersion=1)])
 
 
@@ -39,16 +39,17 @@ class SmokeTest(unittest.TestCase):
             profile(kv=3)
 
     def test_collisions(self):
+        smoke.validate_baseline(BASE)
         for group, value in (("applications", smoke.APP), ("loadFiles", smoke.PACKAGE),
-                             ("securityDomains", smoke.SD), ("applications", "OTHER")):
+                             ("securityDomains", smoke.SD)):
             state = copy.deepcopy(BASE)
             state[group][value] = {}
             with self.assertRaises(smoke.CardError):
-                smoke.validate_baseline(state, set())
+                smoke.validate_baseline(state)
         state = copy.deepcopy(BASE)
         state["keys"].append(dict(keySetVersion=0x70))
         with self.assertRaises(smoke.CardError):
-            smoke.validate_baseline(state, set())
+            smoke.validate_baseline(state)
 
     def test_wrong_card(self):
         client = Mock()
@@ -60,26 +61,61 @@ class SmokeTest(unittest.TestCase):
 
     def test_cleanup_after_partial_install_and_token_key(self):
         state = copy.deepcopy(BASE)
-        state["loadFiles"][smoke.PACKAGE] = {}
-        state["keys"].append(dict(keySetVersion=0x70))
-        record = dict(baseline=BASE, pending=[smoke.PACKAGE, smoke.APP, 0x70, 0x71])
+        state["loadFiles"][smoke.PACKAGE] = {"executableModules": [smoke.APP]}
+        state["keys"].append(dict(keySetVersion=0x70, keyIndex=1))
+        owned = [smoke.PACKAGE, 0x70]
+        record = dict(baseline=BASE, pending=owned.copy(), created=owned.copy(),
+                      entries={str(i): smoke.test_entry(state, i) for i in owned})
         operations = []
 
-        def mutate(name, **args):
-            operations.append((name, args))
-            if name == "delete":
-                del state["loadFiles"][args["aid"]]
+        def mutate(name, apdu):
+            self.assertEqual(name, "apdu")
+            operations.append(apdu)
+            if apdu == "80E40000094F07" + smoke.PACKAGE + "00":
+                del state["loadFiles"][smoke.PACKAGE]
+            elif apdu == "80E4008006D00101D2017000":
+                state["keys"].pop()
             else:
-                state["keys"].remove(dict(keySetVersion=args["keySetVersion"]))
+                self.fail("Unexpected delete command")
+            return {"statusWord": "9000"}
 
         with tempfile.TemporaryDirectory() as tmp:
             run = smoke.Run(SimpleNamespace(call=mutate),
                             SimpleNamespace(journal=Path(tmp) / "journal.json"), {}, "", record)
             with patch.object(run, "open"), patch.object(smoke, "inventory", return_value=state):
                 run.cleanup()
-        self.assertEqual(operations, [("delete", dict(aid=smoke.PACKAGE)),
-                                      ("del_key", dict(keySetVersion=0x70))])
+        self.assertEqual(len(operations), 2)
+        self.assertEqual(state, BASE)
         self.assertEqual(record["pending"], [])
+
+    def test_unknown_changes_block_all_deletion(self):
+        for change in ("unknown app", "missing original", "new key index", "extra module",
+                       "unconfirmed create", "changed test package", "old journal"):
+            with self.subTest(change=change):
+                state = copy.deepcopy(BASE)
+                state["loadFiles"][smoke.PACKAGE] = {"executableModules": [smoke.APP]}
+                record = dict(baseline=BASE, pending=[smoke.PACKAGE], created=[smoke.PACKAGE],
+                              entries={smoke.PACKAGE: copy.deepcopy(state["loadFiles"][smoke.PACKAGE])})
+                if change == "unknown app":
+                    state["applications"]["OTHER"] = {"associatedSecurityDomainAid": smoke.SD}
+                elif change == "missing original":
+                    state["applications"].clear()
+                elif change == "new key index":
+                    state["keys"].append(dict(keySetVersion=0x70, keyIndex=2))
+                elif change == "extra module":
+                    state["loadFiles"][smoke.PACKAGE]["executableModules"].append("OTHER")
+                elif change == "unconfirmed create":
+                    record["created"] = []
+                elif change == "changed test package":
+                    state["loadFiles"][smoke.PACKAGE]["version"] = "9.0"
+                else:
+                    del record["created"]
+                client = Mock()
+                run = smoke.Run(client, None, {}, "", record)
+                with patch.object(run, "open"), patch.object(smoke, "inventory", return_value=state):
+                    with self.assertRaises(smoke.CardError):
+                        run.cleanup()
+                client.call.assert_not_called()
 
 
 if __name__ == "__main__":
