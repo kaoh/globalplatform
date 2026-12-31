@@ -1,6 +1,17 @@
 History
 =======
 
+12/30/2026     3.1.0    Karsten Ohme
+                        GPShell3 MCP server over stdio with persistent card sessions
+                        Structured JSON output for GPShell3 commands
+                        SCP04 authentication, secure messaging, and key provisioning
+                        Application personalization with gpshell3_store over MCP
+                        Bounds checks for applet installation in both shells
+                        Windows PEM path parsing and OpenSSL applink fixes
+                        J3R452 install, ECC DAP, and delegated management examples
+                        with inventory checks in Bash and Windows PowerShell
+                        Optional man page generation with Pandoc or Kramdown
+
 08/14/2026     3.0.0    Karsten Ohme
                         GPShell3 is the preferred command-line interface
                         SCP11a, delegated management, DAP, and receipt workflows

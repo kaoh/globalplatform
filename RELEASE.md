@@ -49,6 +49,8 @@ keys, or production certificates in the repository or workflow logs.
    - `globalplatform/CMakeLists.txt`: the library ABI version.
    - `gppcscconnectionplugin/CMakeLists.txt`: the plugin ABI version.
    - `globalplatform/NEWS` and `gpshell/NEWS`: user-visible library and shell changes.
+   - `globalplatform/ChangeLog` and `gpshell/ChangeLog`: dated entries for the
+     same release, using each component's version and file format.
 
    Use the project ABI/versioning policy when changing library versions. Do not
    force a library package version to match a GPShell tag when their ABI versions

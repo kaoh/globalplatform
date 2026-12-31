@@ -1,8 +1,17 @@
 GlobalPlatform 8.1.0 / GPShell 3.1.0
 
-* Harden CAP loading, PC/SC response handling and card-data parsing. Thanks to Cyrex / Deus Rex for the report.
-* Add SCP04 authentication, secure messaging and key provisioning, tested with simulated card responses.
-* Add GPShell3 MCP tools over stdio and JSON CLI output.
+* Add SCP04 discovery, authentication, secure messaging and key provisioning.
+  Use GP211_scp04_authenticate() to select a configuration and
+  GP211_store_scp04_keys() to provision keys. Tests use simulated card responses.
+* Fix memory-safety issues in CAP loading, PC/SC response handling and
+  card-data parsing. Thanks to Cyrex / Deus Rex for the report.
+* Reject duplicate or oversized compact CAP components and skip unrelated
+  ZIP entries. Each component can contain up to 65,535 bytes of data plus
+  its three-byte header.
+* Build shared and static libraries together with BUILD_SHARED_LIBS and
+  BUILD_STATIC_LIBS. Shared-only CMake consumers no longer need to locate
+  dependencies used only for static linking.
+* Fix compilation with OpenSSL 4.x.
 
 GlobalPlatform 8.0.0 / GPShell 3.0.0
 

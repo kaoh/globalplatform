@@ -1,10 +1,19 @@
 GPShell 3.1.0
 
-* Detect the reader, ISD and matching SCP03 key-set version in the J3R452 hardware test.
-* Preserve the authenticated starting inventory and restrict cleanup to confirmed test objects.
-
-* Add SCP04 authentication, secure messaging and key provisioning, tested with simulated card responses.
-* Add GPShell3 MCP tools over stdio and JSON CLI output.
+* Start the Model Context Protocol server with gpshell3 --mcp. Card sessions
+  persist across tool calls. Use --output json for structured CLI results.
+* Use --scp 4 for SCP04 authentication and secure messaging, and put-auth
+  to provision SCP04 keys. Tests use simulated card responses.
+* Run the J3R452 contact-card examples with run-examples.sh (Bash) or
+  run-examples.bat (Windows PowerShell). The runners detect the reader, ISD
+  and SCP03 key version and stop if a test AID or key version is in use.
+  They compare the registry and key metadata with the starting inventory
+  after each example (installation, ECC DAP and delegated management).
+* Fix Windows PEM file handling for signing commands, including sign-dap.
+* Limit applet installation to the number of AIDs in the load file in both
+  GPShell3 and legacy GPShell.
+* Generate man pages with Pandoc or Kramdown, or skip them with
+  -DGPSHELL_BUILD_MAN_PAGE=OFF.
 
 GPShell 3.0.0
 

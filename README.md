@@ -314,14 +314,15 @@ brew install openssl doxygen pandoc cmake cmocka zlib graphviz pcsc-lite
 Ubuntu:
 
 ~~~shell
-apt-get install libssl-dev doxygen cmake libcmocka0 zlib1g-dev graphviz pcscd libpcsclite-dev pkg-config
+apt-get install libssl-dev libjitterentropy3-dev libzstd-dev doxygen cmake libcmocka0 zlib1g-dev graphviz pcscd libpcsclite-dev pkg-config
 ~~~
+
+__NOTE:__ `libjitterentropy3-dev` and `libzstd-dev` are required for static `gpshell` builds because Ubuntu's OpenSSL `libcrypto.pc` declares `-l:libjitterentropy.a` and `-lzstd` as private static libraries. Without them, linking `gpshellStatic` fails with `cannot find -l:libjitterentropy.a`.
 
 
 ### Compile
 
-__NOTE:__ If using Homebrew in parallel and having not used Homebrew for installing the dependencies but the distribution's package manager then several tools and libraries can be hidden by Homebrew or are not installed in Homebrew (`pkgconfig`, `PC/SC Lite`, `cmocka`, ...). One option is to install these tools and libraries with `brew` or remove the Homebrew path from the `PATH` variable temporarily
-(which should be `./home/linuxbrew/.linuxbrew/bin:/home/linuxbrew/.linuxbrew/sbin`).
+__NOTE:__ If using Homebrew in parallel and having not used Homebrew for installing the dependencies but the distribution's package manager then several tools and libraries can be hidden by Homebrew or are not installed in Homebrew (`pkgconfig`, `PC/SC Lite`, `cmocka`, ...), including Homebrew's `ld`/binutils shadowing the system linker. One option is to install these tools and libraries with `brew` or put the Homebrew path at the end of the `PATH` variable (or remove it temporarily).
 
 ```
 cd \path\to\globalplatform

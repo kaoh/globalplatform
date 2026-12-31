@@ -1,6 +1,14 @@
 History
 =======
 
+8.1.0 / GPShell 3.1.0 - Wed, December 30 2026, Karsten Ohme, Chris West (Faux)
+	SCP04 capability detection, authentication, and secure messaging
+	New GP211_scp04_authenticate() and GP211_store_scp04_keys() APIs
+	Compact CAP component size and duplicate checks during ZIP loading
+	Bounds checks for PC/SC responses, card data, and key information templates
+	OpenSSL 4.x build compatibility
+	Combined shared and static library builds and improved CMake and pkg-config support
+
 8.0.0 / GPShell 3.0.0 - Fri, August 14 2026, Karsten Ohme
 	SCP11a secure-channel workflows and certificate handling
 	Delegated management, DAP, receipt verification, and ECC key support
